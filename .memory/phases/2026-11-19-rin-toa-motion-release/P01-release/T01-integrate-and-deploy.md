@@ -1,6 +1,6 @@
 # T01 린·토아 모션 반영 및 배포
 
-## Status: in_progress
+## Status: done
 
 ## 구현
 
@@ -30,3 +30,8 @@ Plan: 2026-11-19-rin-toa-motion-release
 Phase: P01-release
 Task: T01-integrate-and-deploy
 ```
+
+## 배포 확인
+
+- `project02`의 `4147a2a`를 Azure 운영 환경에 배포했다. [GitHub Actions 실행](https://github.com/Seungwon-2/vibe/actions/runs/44486150104)
+- 운영 주소 HTTP 200 및 선택창 CSS와 인게임 슬라이드 번들을 확인했다. 린·토아 모션 96장과 별빛 무지개길 OGG가 배포 커밋과 일치했다.

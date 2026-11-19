@@ -4,4 +4,4 @@
 
 | 단계 | 상태 | 범위 |
 | --- | --- | --- |
-| [P01](../phases/2026-11-19-rin-toa-motion-release/P01-release/phase.md) | `in_progress` | 정식 반영, 검증 및 배포 |
+| [P01](../phases/2026-11-19-rin-toa-motion-release/P01-release/phase.md) | `done` | 정식 반영, 검증 및 배포 |
