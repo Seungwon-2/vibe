@@ -1,26 +1,19 @@
 # Current Context
 
 ## Active Plan
-[Runner Feedback Recovery](./plans/2026-11-12-runner-feedback-recovery.md)
+[분신 대행진 (Clone March) 모드](./plans/2026-11-27-clone-march-mode.md)
 
 ## Active Phase
-[P03 Runtime and Release Check](./phases/2026-11-12-runner-feedback-recovery/P03-runtime-and-release-check/phase.md)
+[P01 Back-View Art](./phases/2026-11-27-clone-march-mode/P01-back-view-art/phase.md)
 
 ## Active Task
-[T04 Feedback Regression and Release Check](./phases/2026-11-12-runner-feedback-recovery/P03-runtime-and-release-check/T04-feedback-regression-and-release.md)
+[T02 Sheet Approval Gate](./phases/2026-11-27-clone-march-mode/P01-back-view-art/T02-sheet-approval-gate.md)
 
 ## Status
-- Azure deployment handoff and the five P0 feedback fixes are complete; the user confirmed the deployed sign-in flow.
-- New active plan covers the full 20-item player feedback list. Already-completed P0 work is regression verification only.
-- T01 responsive layout and visual comfort fixes are complete and validated.
-- T02 hazard silhouettes and pit depth readability are complete; the user confirmed the pit-depth change.
-- T03 keyboard accessibility is complete; the user confirmed arrow-key operation.
-- T01 collision fairness and passive behavior are complete; 76 focused tests and typecheck pass.
-- T02 endless progression now generates gates every 2,000m beyond the original 10km schedule; long-run generation and resume validation pass.
-- T03 item spacing and deterministic hazard variation are complete; 50km schedule audit and focused tests pass.
-- P03-T03 reviewed motion atlases for all five playable characters; focused transition tests and atlas validation pass. No frame-order/runtime discontinuity was reproduced; live browser recording remains for T04 because browser automation was unavailable.
-- Current pilot uses browser-local records; cloud API, Cosmos integration and shared ranking remain deferred.
-- Preserve unrelated working-tree edits; use `project02` and commit only task-owned files.
+- P01-T01 완료: 시트 레이아웃 계약(`scripts/squad-back-sheet-layout.mjs`), 참조 패널 5장, 생성 가이드(`docs/squad-back-sheet-guide.md`), `npm run test:scripts` 추가.
+- T02는 **사용자 작업이 먼저 필요한 관문**이다. 사용자가 가이드대로 ChatGPT에서 5장을 생성해 `assets/character/reference/squad/<slug>-back-motion.png`로 저장해야 시작할 수 있다.
+- Branch: `namgung`. `project02`에는 커밋·push하지 않는다(push 시 자동 배포).
+- 이 포인터는 `namgung` 전용이다. `project02`의 이전 포인터는 팀원의 [Runner Feedback Recovery P03-T04](./phases/2026-11-12-runner-feedback-recovery/P03-runtime-and-release-check/T04-feedback-regression-and-release.md)(미완료)이며, `project02`와 합칠 때 이 파일은 충돌할 수 있다.
 
-## Next Step
-P03-T03 is complete: five playable characters' run/jump/double-jump/slide/hurt/victory/game-over frames were visually reviewed; the air-spin poses are intentional supplied art. The focused player/hurt tests (19 tests) and asset-atlas validation passed. No code/frame-order defect was reproduced; live browser recording remains for T04 because browser automation was unavailable. Continue with P03-T04 full feedback regression and release check. Do not deploy as part of this plan.
+## Next Step (IMPORTANT)
+T02 청사진을 읽고 `assets/character/reference/squad/`에 `*-back-motion.png` 5장이 있는지부터 확인한다. 없으면 없는 캐릭터와 `docs/squad-back-sheet-guide.md`를 안내하고 멈춘다. 모두 있으면 규격 검사 → 시각 검토 → 사용자 승인 기록 순서로 진행한다.
