@@ -29,14 +29,14 @@ const GATES: SquadGateSpec[] = [
   { z: 420, left: add(10), right: add(-16) },
   { z: 520, left: add(-20), right: mul(2) },
   { z: 660, left: add(12), right: add(-10) },
-  { z: 780, left: mul(2), right: add(-25) },
+  { z: 780, left: add(30), right: add(-25) },
   { z: 900, left: add(-30), right: add(20) },
   { z: 1020, left: add(25), right: add(-35) },
-  { z: 1120, left: mul(2), right: add(-40) },
+  { z: 1120, left: add(40), right: add(-40) },
   { z: 1260, left: add(-45), right: add(30) },
-  { z: 1380, left: add(40), right: mul(2) },
+  { z: 1380, left: add(80), right: add(-50) },
   { z: 1500, left: add(-50), right: add(35) },
-  { z: 1620, left: mul(2), right: add(-60) },
+  { z: 1620, left: add(60), right: add(-60) },
   { z: 1720, left: add(50), right: add(-70) },
 ];
 
@@ -49,10 +49,10 @@ const WAVES: SquadWaveSpec[] = [
   { z: 840, x: 2, count: 22, hp: 6 },
   { z: 960, x: -2, count: 28, hp: 6 },
   { z: 1070, x: 0, count: 34, hp: 6 },
-  { z: 1320, x: -2, count: 30, hp: 10 },
-  { z: 1440, x: 2, count: 40, hp: 10 },
-  { z: 1560, x: 0, count: 50, hp: 10 },
-  { z: 1670, x: 0, count: 60, hp: 10 },
+  { z: 1320, x: -2, count: 40, hp: 20 },
+  { z: 1440, x: 2, count: 60, hp: 20 },
+  { z: 1560, x: 0, count: 80, hp: 20 },
+  { z: 1670, x: 0, count: 100, hp: 20 },
 ];
 
 const CRATES: SquadCrateSpec[] = [
@@ -66,8 +66,8 @@ const CRATES: SquadCrateSpec[] = [
 
 const BOSSES: SquadBossSpec[] = [
   { z: 600, kind: 'mid', hp: 250, rosterSlot: 0 },
-  { z: 1200, kind: 'mid', hp: 900, rosterSlot: 1 },
-  { z: 1800, kind: 'final', hp: 2500, rosterSlot: 2 },
+  { z: 1200, kind: 'mid', hp: 2000, rosterSlot: 1 },
+  { z: 1800, kind: 'final', hp: 8000, rosterSlot: 2 },
 ];
 
 // Three one-minute sections at 10 m/s: mid-bosses at 600m and 1,200m, the final boss at 1,800m.

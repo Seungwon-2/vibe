@@ -1,6 +1,6 @@
 # Task: T02 Squad Simulation Engine
 
-## Status: pending
+## Status: done
 
 ## Goal
 `src/game/squad/squadSimulation.ts`에 분신 대행진의 모든 게임 규칙을 구현한다. 이동, 자동 사격, 게이트 숫자 상승과 통과, 적 접근·접촉, 보급 상자 강화, 보스 처치·정산, 구간 전환, 승패를 포함한다. 결정적 테스트와 두 밸런스 봇으로 검증해서, P03 렌더러는 그리기만 하면 되게 만든다.
@@ -126,9 +126,9 @@
 - **튜닝 허용 범위**: 위 테스트가 실패하면 규칙 코드가 아니라 `SQUAD_CONFIG`의 수치(`enemySpeedMps`, `projectileRangeM`, `baseFireIntervalMs`, 강화 계수)와 `SQUAD_COURSE`의 값(게이트 값, 웨이브 수·hp, 상자 hp, 보스 hp)만 조정한다. 최종 변경값을 이 파일 Progress에 표로 기록하고, 같은 커밋에서 T01 파일의 데이터 표도 갱신한다.
 
 ## Acceptance Criteria
-- [ ] I03의 15개 케이스와 I04의 밸런스 테스트(7개 `it`)가 통과한다.
-- [ ] `squadSimulation.ts`에 `Math.random`, `Date.now`, Phaser/React import가 없다.
-- [ ] 기존 테스트가 모두 통과한다.
+- [x] I03의 15개 케이스와 I04의 밸런스 테스트(7개 `it`)가 통과한다.
+- [x] `squadSimulation.ts`에 `Math.random`, `Date.now`, Phaser/React import가 없다.
+- [x] 기존 테스트가 모두 통과한다.
 
 ## Validation
 - `npx vitest run src/game/squad` — 전부 통과
@@ -149,6 +149,20 @@ Task: T02-squad-simulation-engine
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료
+- [x] 검증 통과
+- commit: see this task's commit in Git history
+- 2026-11-27 실행 기록:
+  - 테스트는 `squadSimulation.test.ts` 24개다. 청사진 15개 규칙에 일시정지·HUD 보스 2개를 더했고, 밸런스 7개(탐욕 1, 최악 1, 5명 탐욕 5)가 있다. 전체 squad 40개, 전체 406개가 통과한다.
+  - 투사체 적중 대상은 판별 유니온 `ProjectileHit` 하나로 고른다(가장 가까운 z 하나만).
+  - **밸런스 튜닝(규칙 변경 없음, 코스 값만)**: 처음 값으로도 밸런스 테스트는 통과했다. 하지만 탐욕 봇이 2:00에 999(상한)에 도달해 3구간 내내 숫자가 고정됐다. 그러면 HUD가 변하지 않고, 기록(남은 부대원)이 모두 999 동률이 된다. 그래서 아래처럼 바꿨다.
+    | 항목 | 변경 전 | 변경 후 |
+    | --- | --- | --- |
+    | 게이트 780 왼쪽 | mul(2) | add(30) |
+    | 게이트 1120 왼쪽 | mul(2) | add(40) |
+    | 게이트 1380 | add(40) / mul(2) | add(80) / add(-50) |
+    | 게이트 1620 왼쪽 | mul(2) | add(60) |
+    | 3구간 웨이브 | 30·40·50·60명, hp 10 | 40·60·80·100명, hp 20 |
+    | 2번째 보스 hp | 900 | 2000 |
+    | 최종 보스 hp | 2500 | 8000 |
+  - 튜닝 후 측정(1/60초 스텝): 탐욕 봇은 1:00에 약 210, 2:00에 약 400, 클리어 시 600~656(Hiyori 920), 178초 클리어다. 최악 봇은 59.8초에 패배한다(Hiyori는 119.8초). 3구간은 아직 쉬운 편이라 P03-T04 실제 플레이에서 다시 본다. Hiyori 패시브(게이트 +2)가 가장 강하다는 점도 함께 확인한다.
