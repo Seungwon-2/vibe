@@ -19,6 +19,8 @@
     "assets:validate": "node scripts/build-motion-atlases.mjs --check",
     "assets:squad-refs": "node scripts/build-squad-reference-crops.mjs",
     "assets:squad-refs:check": "node scripts/build-squad-reference-crops.mjs --check",
+    "assets:squad": "node scripts/build-squad-back-frames.mjs",
+    "assets:squad:check": "node scripts/build-squad-back-frames.mjs --check",
     "test:scripts": "node --test \"scripts/*.test.mjs\""
   },
   "dependencies": {

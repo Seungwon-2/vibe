@@ -19,8 +19,12 @@ export const DEFAULT_BACK_BANDS = Object.freeze({
 
 export const BACK_FRAME_COUNTS = Object.freeze({ run: 8, attack: 8, reference: 1 });
 
-/** @param {string} id @param {string} slug @param {string} displayName @param {string} masterFile @returns {SquadSheet} */
-function squadSheet(id, slug, displayName, masterFile) {
+/**
+ * @param {string} id @param {string} slug @param {string} displayName @param {string} masterFile
+ * @param {Pick<SquadSheet, 'backgroundTolerance' | 'bands' | 'mergeGapPx'>} [overrides] per-sheet extraction tuning
+ * @returns {SquadSheet}
+ */
+function squadSheet(id, slug, displayName, masterFile, overrides = {}) {
   return Object.freeze({
     id,
     slug,
@@ -29,12 +33,14 @@ function squadSheet(id, slug, displayName, masterFile) {
     masterPath: `assets/character/reference/stellive_sd_masters_512x512/${masterFile}`,
     referencePanelPath: `assets/character/reference/squad/${slug}-reference-panel.png`,
     backSheetPath: `assets/character/reference/squad/${slug}-back-motion.png`,
+    ...overrides,
   });
 }
 
 /** @type {readonly SquadSheet[]} */
 export const SQUAD_SHEETS = Object.freeze([
-  squadSheet('player-default', 'aokumo-rin', 'Aokumo Rin', '01_aokumo_rin_master.png'),
+  // Rin's approved run row leaves only 6px between some poses.
+  squadSheet('player-default', 'aokumo-rin', 'Aokumo Rin', '01_aokumo_rin_master.png', { mergeGapPx: 4 }),
   squadSheet('goth-student', 'shizuki-toa', 'Shizuki Toa', '02_shizuki_toa_master.png'),
   squadSheet('cogane-rang', 'cogane-rang', 'Cogane Rang', '07_kogane_rang_master.png'),
   squadSheet('hanayo-hiyori', 'hanayo-hiyori', 'Hanayo Hiyori', '06_hanayo_hiyori_master.png'),

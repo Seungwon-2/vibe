@@ -7,7 +7,7 @@
 | :--- | :--- | :--- | :--- |
 | T01 | `done ✅` | 참조 패널 크롭 스크립트, 시트 레이아웃 계약, 캐릭터별 ChatGPT 프롬프트 가이드 작성, `npm run test:scripts` 추가 | [T01](./T01-generation-kit.md) |
 | T02 | `done ✅` | 사용자가 생성한 5장 시트를 규격·화풍 체크리스트로 검사하고 사용자 승인을 기록 | [T02](./T02-sheet-approval-gate.md) |
-| T03 | `in_progress 🔵` | 승인된 시트에서 달리기 8·공격 8·정지 1 프레임을 추출하는 스크립트와 `--check` 검증 | [T03](./T03-back-frame-extraction.md) |
+| T03 | `done ✅` | 승인된 시트에서 달리기 8·공격 8·정지 1 프레임을 추출하는 스크립트와 `--check` 검증 | [T03](./T03-back-frame-extraction.md) |
 
 ## Progress
-- done: 2/3 (active: T03)
+- done: 3/3 (Phase complete)

@@ -20,8 +20,8 @@
 ## Phases
 | Phase | Status | Summary | Blueprint |
 | :--- | :--- | :--- | :--- |
-| P01 | `in_progress` | 뒷모습 시트 생성 키트 → 사용자 생성·승인 → 게임 프레임 추출. 외부 생성(ChatGPT)과 사용자 승인이 끝나야 다음 Phase를 시작할 수 있다. | [P01](../phases/2026-11-27-clone-march-mode/P01-back-view-art/phase.md) |
-| P02 | `pending` | Phaser와 무관한 순수 TypeScript 게임 규칙(코스, 게이트, 적, 상자, 보스, 패시브)과 로컬 기록 저장소 | [P02](../phases/2026-11-27-clone-march-mode/P02-squad-simulation/phase.md) |
+| P01 | `done ✅` | 뒷모습 시트 생성 키트 → 사용자 생성·승인 → 게임 프레임 추출. 외부 생성(ChatGPT)과 사용자 승인이 끝나야 다음 Phase를 시작할 수 있다. | [P01](../phases/2026-11-27-clone-march-mode/P01-back-view-art/phase.md) |
+| P02 | `in_progress` | Phaser와 무관한 순수 TypeScript 게임 규칙(코스, 게이트, 적, 상자, 보스, 패시브)과 로컬 기록 저장소 | [P02](../phases/2026-11-27-clone-march-mode/P02-squad-simulation/phase.md) |
 | P03 | `pending` | 유사 3D 투영 Phaser 렌더러, 세로 게임 화면·HUD, 모드 선택·캐릭터 선택·결과 화면 연결, 최종 검증 | [P03](../phases/2026-11-27-clone-march-mode/P03-squad-client/phase.md) |
 
 ## Phase 분리 근거

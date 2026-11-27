@@ -1,6 +1,6 @@
 # Task: T03 Back Frame Extraction
 
-## Status: pending
+## Status: done
 
 ## Goal
 승인된 뒷모습 시트 5장에서 캐릭터마다 달리기 8컷, 공격 8컷, 정지 1컷을 잘라 배경을 투명하게 만든다. 결과는 384×384 무손실 WebP(발 기준선 y=360)로 `public/assets/character/squad/<characterId>/`에 저장한다. 같은 결과가 재현되는지 `--check`로 검증할 수 있어야 P03 렌더러가 안정적으로 이 파일을 쓸 수 있다.
@@ -102,10 +102,10 @@
 - proof 5장을 열어 확인한다: 흰 머리·흰 옷 가장자리(Rin, Hiyori, Rang)가 배경과 함께 지워지지 않았는지, 소품이 남았는지, 달리기 순서가 자연스러운지, 기준선 위에 발이 있는지. 흰 부분이 지워졌으면 그 캐릭터만 `backgroundTolerance`를 낮춰(예: 25) 다시 실행한다.
 
 ## Acceptance Criteria
-- [ ] `public/assets/character/squad/<id>/`에 5명 × 17개 = 85개의 384×384 무손실 WebP가 있다.
-- [ ] `npm run assets:squad:check`가 성공한다.
-- [ ] `node --test scripts/build-squad-back-frames.test.mjs`의 6개 케이스가 모두 통과한다.
-- [ ] proof 5장을 시각 검토한 결과(이상 없음 또는 조정 내역)를 아래 Progress에 기록했다.
+- [x] `public/assets/character/squad/<id>/`에 5명 × 17개 = 85개의 384×384 무손실 WebP가 있다.
+- [x] `npm run assets:squad:check`가 성공한다.
+- [x] `node --test scripts/build-squad-back-frames.test.mjs`의 케이스가 모두 통과한다(6개 계획 + relativeScale 1개 = 7개).
+- [x] proof 5장을 시각 검토한 결과(이상 없음 또는 조정 내역)를 아래 Progress에 기록했다.
 
 ## Validation
 - `node --test scripts/build-squad-back-frames.test.mjs` — 6 passed
@@ -128,6 +128,12 @@ Task: T03-back-frame-extraction
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료
+- [x] 검증 통과
+- commit: see this task's commit in Git history
+- 2026-11-27 실행 기록:
+  - override: Rin에만 `mergeGapPx: 4`를 추가했다(`squadSheet()`에 선택 인자 `overrides` 추가). 다른 4명은 기본값으로 8/8/1 분할에 성공했다.
+  - **청사진과 다르게 구현한 점 1 (정지 프레임 크기)**: 생성 시트의 3행 정지 포즈가 달리기 포즈보다 크게 그려져 있었다(달리기 대비 Rin 약 1.23배, Hiyori 1.29배, Mary 1.21배, Rang 1.15배, Toa 1.02배). 같은 배율로 두면 카운트다운(정지) → 달리기 전환 때 부대가 줄어들어 보인다. 그래서 `MeasuredPose.relativeScale`을 추가하고, 정지 포즈를 **달리기 8컷 높이의 중앙값**에 맞췄다. 테스트 1개(relativeScale)를 추가했다.
+  - **청사진과 다르게 구현한 점 2 (폭 기준)**: 1을 적용하자 공통 배율이 커져 Rin run:3(머리카락이 옆으로 퍼진 포즈)이 캔버스를 넘었다. 프레임을 발 중심으로 가운데 정렬하므로, 폭 제한을 "bounds 폭"이 아니라 "발 중심에서 더 먼 쪽 × 2"로 계산하도록 바꿨다.
+  - proof 시각 검토: 5명 모두 배경이 깨끗하게 제거됐다. Rin·Hiyori·Rang의 흰/은색 머리 가장자리도 보존됐다. Rang 발밑 그림자는 남지 않아 `clearFloorShadow`가 필요 없었다. 17프레임 모두 발이 기준선(y=360)에 있고, 정지 프레임 크기가 달리기와 맞는다. `backgroundTolerance`는 조정하지 않았다(기본 40).
+  - 검증: `test:scripts` 13 passed(기존 6 + 새 7). `assets:squad:check` exit 0(프레임 1개를 변조하면 exit 1, 복원하면 0). `assets:validate` exit 0. `npm test` 366 passed. `lint`·`typecheck` 0 오류. 85프레임 모두 384×384 WebP, 알파 있음, 합계 약 5.2MB.
