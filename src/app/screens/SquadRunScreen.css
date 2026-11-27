@@ -1,0 +1,120 @@
+.squad-screen {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, #3a3f74, #141a33 70%);
+}
+
+.squad-stage {
+  position: relative;
+  height: min(100dvh, calc(100vw * 16 / 9));
+  aspect-ratio: 9 / 16;
+  container-type: inline-size;
+  overflow: hidden;
+  border-radius: clamp(0px, 2cqw, 18px);
+  box-shadow: 0 20px 60px rgb(0 0 0 / 35%);
+}
+
+.squad-game,
+.squad-game__canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.squad-game__canvas canvas {
+  display: block;
+  touch-action: none;
+}
+
+.squad-hud {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  gap: 2cqw;
+  padding: 3cqw;
+  color: #fff;
+  pointer-events: none;
+  text-shadow: 0 2px 6px rgb(20 26 51 / 70%);
+}
+
+.squad-hud__top {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 2cqw;
+  font-size: 3.6cqw;
+  font-weight: 800;
+}
+
+.squad-hud__section {
+  justify-self: center;
+}
+
+.squad-hud__pause {
+  width: 10cqw;
+  height: 10cqw;
+  min-width: 40px;
+  min-height: 40px;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 28%);
+  color: #fff;
+  font-size: 4cqw;
+  font-weight: 900;
+  pointer-events: auto;
+}
+
+.squad-hud__units {
+  justify-self: center;
+  font-size: 4.4cqw;
+  font-weight: 800;
+}
+
+.squad-hud__units strong {
+  font-size: 9cqw;
+}
+
+.squad-hud__upgrades {
+  display: flex;
+  justify-content: center;
+  gap: 2cqw;
+  margin: 0;
+  padding: 0;
+  font-size: 3.4cqw;
+  font-weight: 700;
+  list-style: none;
+}
+
+.squad-hud__upgrades li {
+  padding: 0.6cqw 2cqw;
+  border-radius: 999px;
+  background: rgb(27 35 64 / 45%);
+}
+
+.squad-hud__boss {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 2cqw;
+  font-size: 3.4cqw;
+  font-weight: 800;
+}
+
+.squad-hud__boss-bar {
+  position: relative;
+  height: 2cqw;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 30%);
+}
+
+.squad-hud__boss-bar span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: #ff4d5e;
+  transition: width 120ms linear;
+}

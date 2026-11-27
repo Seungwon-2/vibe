@@ -1,6 +1,6 @@
 # Task: T02 Squad Run Screen
 
-## Status: pending
+## Status: done
 
 ## Goal
 `SquadRunScreen` React 화면을 만든다. 세로 9:16 무대에 `SquadGame`을 올리고 아래 요소를 처리한다.
@@ -146,9 +146,9 @@ App(P03-T03)은 이 화면에 `characterId`와 콜백만 넘기면 된다.
   10. `formatSquadTime(179800) === '2:59'`, `(5000) === '0:05'`, `(0) === '0:00'`.
 
 ## Acceptance Criteria
-- [ ] 10개 테스트 케이스가 통과한다.
-- [ ] 터치 가로에서만 회전 안내가 뜨고, PC 가로 창에서는 플레이가 멈추지 않는다.
-- [ ] `RunScreen.tsx`와 `PauseOverlay.tsx`는 수정하지 않았다.
+- [x] 10개 테스트 케이스가 통과한다.
+- [x] 터치 가로에서만 회전 안내가 뜨고, PC 가로 창에서는 플레이가 멈추지 않는다.
+- [x] `RunScreen.tsx`와 `PauseOverlay.tsx`는 수정하지 않았다.
 
 ## Validation
 - `npx vitest run src/app/screens/SquadRunScreen.test.tsx` — 전부 통과
@@ -169,6 +169,9 @@ Task: T02-squad-run-screen
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료
+- [x] 검증 통과
+- commit: see this task's commit in Git history
+- 2026-11-27 실행 기록:
+  - `isTouchLandscape`는 export하지 않고 파일 내부 함수로 두었다. 컴포넌트 파일에서 함수를 export하면 `react-refresh/only-export-components` 경고가 나고, 기존 `RunScreen`의 `isPortrait`도 내부 함수다. 테스트는 `window.matchMedia` mock으로 동작을 검증한다.
+  - 테스트 10개 통과(`SquadGame`은 props를 잡는 mock). 전체 70 files 436 tests 통과, typecheck·lint 0 오류. `RunScreen.tsx`·`PauseOverlay.tsx` diff 없음.
