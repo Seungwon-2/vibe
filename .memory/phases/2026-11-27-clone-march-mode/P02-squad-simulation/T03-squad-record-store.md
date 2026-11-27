@@ -1,6 +1,6 @@
 # Task: T03 Squad Record Store
 
-## Status: pending
+## Status: done
 
 ## Goal
 분신 대행진 클리어 기록을 브라우저 localStorage의 `running-action:squad-records:v1`에 캐릭터별로 저장하고 읽는 `SquadRecordStore`를 만든다. 결과 화면(P03-T03)이 "새 최고 기록" 여부와 최고 기록을 보여 주려면 이 저장소가 필요하다.
@@ -74,8 +74,8 @@
   9. 다른 인스턴스로 다시 읽어도 같은 값이다(직렬화 왕복).
 
 ## Acceptance Criteria
-- [ ] 9개 테스트 케이스가 통과한다.
-- [ ] 기존 저장 키(`running-action:records:v1`, `running-action:personal-best:v1`, `running-action:profile:v1`)를 건드리지 않는다.
+- [x] 9개 테스트 케이스가 통과한다.
+- [x] 기존 저장 키(`running-action:records:v1`, `running-action:personal-best:v1`, `running-action:profile:v1`)를 건드리지 않는다.
 
 ## Validation
 - `npx vitest run src/services/SquadRecordStore.test.ts` — 9 passed
@@ -96,6 +96,7 @@ Task: T03-squad-record-store
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료
+- [x] 검증 통과
+- commit: see this task's commit in Git history
+- 2026-11-27 실행 기록: 9개 케이스를 10개 테스트로 작성했다(손상 JSON과 version 2를 `it.each` 2건으로 분리). 전체 66 files 416 tests 통과, typecheck·lint 0 오류. 기존 `PersonalBestStore.ts`는 수정하지 않았다(검증 헬퍼는 같은 규칙으로 이 파일에 따로 둠).
