@@ -131,13 +131,7 @@ Task: T04-validation-and-handoff
 - [x] 검증 통과
 - commit: see this task's commit in Git history
 - 2026-11-28 실행 기록:
-  - I01 자동 검증 7개: Unknown command: "test"
-
-
-Did you mean this?
-  npm test # Test a package
-To see a list of supported npm commands, run:
-  npm help 445 passed, typecheck·lint 0 오류, build 성공(메인  618.41KB, Phaser 미포함), ·· exit 0,  13 passed.
+  - I01 자동 검증 7개: `npm test` 445 passed, typecheck·lint 0 오류, build 성공(메인 `index-*.js` 618.41KB, Phaser 미포함), `assets:validate`·`assets:squad:check`·`assets:squad-refs:check` exit 0, `test:scripts` 13 passed.
   - I02 브라우저 점검(내장 브라우저, 모바일 375×812·PC 1280×800 에뮬레이션):
     | # | 항목 | 결과 |
     | --- | --- | --- |
@@ -152,13 +146,13 @@ To see a list of supported npm commands, run:
     | 9 | 상자 | 통과. HUD 공격 Lv·연사 Lv·발사 Lv 상승 |
     | 10 | 보스 | 통과. 0:51 중간 보스 HUD 250, 2:51 최종 보스 8000, 3/3 처치 |
     | 11 | 구간 | 통과. 1:0x 달빛 숲길, 2:03 구름 위 하늘길로 라벨·도로색 전환. 음악은 귀로 확인하지 못함(코드·단위 테스트로만 확인) |
-    | 12 | 결과 | 통과. 2:58 클리어 651명, NEW BEST,  저장, 다시 출발 동작 |
+    | 12 | 결과 | 통과. 2:58 클리어 651명, NEW BEST, `running-action:squad-records:v1` 저장, 다시 출발 동작 |
     | 13 | 일시정지 | 통과. 버튼·오버레이·시간 정지·계속하기, 탭 숨김 자동 일시정지(아래 수정 1) |
     | 14 | 회전 | PC 1280×800 가로에서 회전 안내 없이 가운데 450×800 무대(통과). 터치 가로는 에뮬레이터가 768px 이상에서 터치를 끄므로 브라우저로 재현 불가, 단위 테스트로만 확인 |
     | 15 | 성능 | 부분 확인. 1구간 106~121fps. 3구간 대규모 웨이브(583명)에서도 게임 시간이 실제 시간과 같게 흘렀고 끊김이 보이지 않음. 이후 측정은 앱 창이 백그라운드가 되어 브라우저가 1~4fps로 제한해서 정밀 측정 불가 |
     | 16 | 러너 회귀 | 통과. 끝없는 달리기 캐릭터 선택 문구, RunScreen 캔버스, 첫 실행 안내 정상 |
   - I03 범위 내 수정:
-    1. **탭 숨김 일시정지**: 이 씬만 멈추고 React 상태는 몰라서, 돌아오면 오버레이 없이 멈춰 있었다. 리스너를 으로 옮겨 일시정지 버튼과 같은 상태(userPaused)를 쓰게 하고 테스트 1개를 추가했다.
-    2. **카메라와 대형**: 부대가 도로 끝에서 화면 밖으로 잘리고, 뒷줄이 화면 아래로 잘렸다. 를 backM 10→12, focalPx 589→600(부대 y 780→700, 1m=50px)으로 바꿨다. 카메라가 부대 x의 70%를 따라가게(의 cameraX 인자) 하고, 을 0.35→0.28(80명 반경 3.56→2.94m)로 줄였다. 밸런스 프로브 결과는 변함없다(탐욕 632, 최악 59.8초 패배). 투영·입력·대형 테스트 기대값을 갱신했다.
+    1. **탭 숨김 일시정지**: `SquadGame`이 씬만 멈추고 React 상태는 몰라서, 돌아오면 오버레이 없이 멈춰 있었다. 리스너를 `SquadRunScreen`으로 옮겨 일시정지 버튼과 같은 상태(userPaused)를 쓰게 하고 테스트 1개를 추가했다.
+    2. **카메라와 대형**: 부대가 도로 끝에서 화면 밖으로 잘리고, 뒷줄이 화면 아래로 잘렸다. `SQUAD_CAMERA`를 backM 10→12, focalPx 589→600(부대 y 780→700, 1m=50px)으로 바꿨다. 카메라가 부대 x의 70%를 따라가게(`projectSquadPoint`의 cameraX 인자) 하고, `formationSpacingM`을 0.35→0.28(80명 반경 3.56→2.94m)로 줄였다. 밸런스 프로브 결과는 변함없다(탐욕 632, 최악 59.8초 패배). 투영·입력·대형 테스트 기대값을 갱신했다.
   - 후속 제안(미구현): 모바일 모드 선택 카드 레이아웃(기존 결함), Hiyori 패시브 강도(탐욕 봇 920명으로 다른 캐릭터보다 약 45% 높음), 난간이 가까운 곳에서 두꺼운 띠로 보이는 표현 개선, 효과음·구간 음악 실청 확인.
-  - I04·I05: README에 분신 대행진 섹션을 추가했다. 러너 패시브·해금 설명 4곳을 코드(, , )와 일치시켰다.
+  - I04·I05: README에 분신 대행진 섹션을 추가했다. 러너 패시브·해금 설명 4곳을 코드(`characterAbilities.ts`, `STARTER_CHARACTER_IDS`, `UNLOCK_STAGES`)와 일치시켰다.
