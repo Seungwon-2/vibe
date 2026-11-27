@@ -64,14 +64,6 @@ export function SquadGame({ characterId, inputBridge, paused, onHud, onEvent, on
     getScene(game)?.setPaused(paused);
   }, [paused, attempt]);
 
-  useEffect(() => {
-    const onVisibilityChange = (): void => {
-      if (document.visibilityState === 'hidden') getScene(gameRef.current)?.setPaused(true);
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
-  }, []);
-
   return (
     <div className="squad-game">
       <div ref={hostRef} className="squad-game__canvas" aria-label="분신 대행진 게임 화면" />

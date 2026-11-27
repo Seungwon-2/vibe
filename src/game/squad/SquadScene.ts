@@ -37,6 +37,7 @@ const PUFF_MS = 350;
 const GATE_HEIGHT_M = 2.2;
 const CRATE_HALF_HEIGHT_M = 0.8;
 const RAIL_X_M = 5.4;
+const CAMERA_FOLLOW = 0.7; // share of the squad's x the camera follows
 const REWARD_LABELS = { fireRate: '연사↑', damage: '공격↑', multishot: '발사↑' } as const;
 
 /** Closer objects draw on top: depth in metres maps to a descending Phaser depth. */
@@ -230,7 +231,7 @@ export class SquadScene extends Phaser.Scene {
   }
 
   private project(x: number, heightM: number, z: number): ProjectedPoint | null {
-    return projectSquadPoint(x, heightM, z, this.state.z);
+    return projectSquadPoint(x, heightM, z, this.state.z, this.state.x * CAMERA_FOLLOW);
   }
 
   private textureHeight(key: string): number {

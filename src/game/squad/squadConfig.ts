@@ -9,7 +9,7 @@ export const SQUAD_CONFIG = Object.freeze({
   startUnits: 5,
   unitCap: 999,
   drawnUnitCap: 80,
-  formationSpacingM: 0.35,
+  formationSpacingM: 0.28, // 0.35 in the plan; 80 drawn units spilled off a 9:16 screen near the road edge
   formationBaseRadiusM: 0.45,
   leaderLeadM: 0.5,
   contactDistanceM: 0.8,

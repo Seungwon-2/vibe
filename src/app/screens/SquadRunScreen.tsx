@@ -68,6 +68,15 @@ export function SquadRunScreen({ characterId, onFinish, onExit, audioPreferences
   }, [inputBridge]);
 
   useEffect(() => {
+    // Hiding the tab goes through the same pause state as the button, so the overlay is there on return.
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState === 'hidden') setUserPaused(true);
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, []);
+
+  useEffect(() => {
     if (paused || finished) browserRunnerMusic.pause();
     else browserRunnerMusic.play(getSquadSection(hud.section).biomeId);
   }, [hud.section, paused, finished]);

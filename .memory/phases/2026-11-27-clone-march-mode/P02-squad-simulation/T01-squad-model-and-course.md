@@ -126,7 +126,7 @@
     startUnits: 5,
     unitCap: 999,
     drawnUnitCap: 80,
-    formationSpacingM: 0.35,
+    formationSpacingM: 0.28, // P03-T04에서 0.35→0.28 (화면 밖으로 잘림)
     formationBaseRadiusM: 0.45,
     leaderLeadM: 0.5,
     contactDistanceM: 0.8,

@@ -97,6 +97,15 @@ describe('SquadRunScreen', () => {
     expect(gamePaused()).toBe('true');
   });
 
+  it('pauses with the overlay when the tab is hidden', () => {
+    renderScreen();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    visibility.mockRestore();
+    expect(screen.getByRole('dialog', { name: '일시 정지' })).toBeInTheDocument();
+    expect(gamePaused()).toBe('true');
+  });
+
   it('asks a sideways touch device to rotate and keeps the game paused', () => {
     mockMedia({ coarse: true, landscape: true });
     renderScreen();

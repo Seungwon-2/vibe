@@ -15,7 +15,7 @@ describe('squad formation', () => {
 
   it('grows the radius with the drawn squad and stops at the drawn cap', () => {
     expect(getFormationRadius(1)).toBe(0.45);
-    expect(getFormationRadius(80)).toBeCloseTo(3.561, 3);
+    expect(getFormationRadius(80)).toBeCloseTo(2.939, 3);
     expect(getFormationRadius(500)).toBe(getFormationRadius(80));
   });
 

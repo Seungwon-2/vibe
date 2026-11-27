@@ -13,7 +13,7 @@ describe('SquadInputBridge', () => {
   it('turns a relative drag into a target x on the squad plane', () => {
     const bridge = new SquadInputBridge();
     bridge.beginDrag(100, 1);
-    bridge.moveDrag(100 + 58.9);
+    bridge.moveDrag(100 + 50);
     expect(bridge.read().targetX).toBeCloseTo(1 + SQUAD_DRAG_GAIN, 5);
     bridge.endDrag();
     expect(bridge.read().targetX).toBeNull();

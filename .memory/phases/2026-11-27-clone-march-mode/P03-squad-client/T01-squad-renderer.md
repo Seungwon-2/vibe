@@ -20,7 +20,7 @@ P02 시뮬레이션 상태를 세로 540×960 Phaser 캔버스에 유사 3D 원�
 #### Details
 - ```typescript
   export const SQUAD_VIEWPORT = Object.freeze({ width: 540, height: 960 });
-  export const SQUAD_CAMERA = Object.freeze({ heightM: 9, backM: 10, focalPx: 589, horizonY: 250, nearM: 1, farM: 100 });
+  export const SQUAD_CAMERA = Object.freeze({ heightM: 9, backM: 12, focalPx: 600, horizonY: 250, nearM: 1, farM: 100 }); // P03-T04에서 10/589→12/600, cameraX 추종 0.7 추가
   export type ProjectedPoint = Readonly<{ x: number; y: number; scale: number; depth: number }>;
   export function projectSquadPoint(worldX: number, heightM: number, worldZ: number, squadZ: number): ProjectedPoint | null;
   export function pixelsPerMeterAtSquad(): number;   // focalPx / backM = 58.9
