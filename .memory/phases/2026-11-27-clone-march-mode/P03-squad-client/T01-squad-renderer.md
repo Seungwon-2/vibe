@@ -1,6 +1,6 @@
 # Task: T01 Squad Renderer
 
-## Status: pending
+## Status: done
 
 ## Goal
 P02 시뮬레이션 상태를 세로 540×960 Phaser 캔버스에 유사 3D 원근으로 그린다. 대상은 도로와 구간 배경, 게이트·상자·그림자 적·보스, 뒷모습 분신 부대와 머리 위 숫자, 캐릭터별 탄환, 부대원 소멸 연기다. 드래그·키보드 입력과 React 래퍼 `SquadGame`도 이 Task에서 만든다. P03-T02 화면이 이 컴포넌트 하나만 올리면 게임이 돌아가게 하는 것이 목표다.
@@ -195,9 +195,9 @@ P02 시뮬레이션 상태를 세로 540×960 Phaser 캔버스에 유사 3D 원�
 - input: 키 왼쪽 → axis −1, 양쪽 → 0; beginDrag(100, 1) 후 moveDrag(100 + 58.9) → targetX ≈ 1 + 1.2; endDrag → null; clear → axis 0, null.
 
 ## Acceptance Criteria
-- [ ] 투영·에셋·입력 테스트가 통과한다.
-- [ ] `npm run build`가 성공하고, 새 Phaser 코드가 `RunScreen`처럼 지연 로딩 청크에 포함될 수 있게 `src/game/squad/SquadGame.tsx`만 화면에서 import된다(T02/T03에서 lazy import).
-- [ ] 러너 코드(`src/game/runner/**`)는 수정하지 않았다.
+- [x] 투영·에셋·입력 테스트가 통과한다.
+- [x] `npm run build`가 성공하고, 새 Phaser 코드가 `RunScreen`처럼 지연 로딩 청크에 포함될 수 있게 `src/game/squad/SquadGame.tsx`만 화면에서 import된다(T02/T03에서 lazy import).
+- [x] 러너 코드(`src/game/runner/**`)는 수정하지 않았다.
 
 ## Validation
 - `npx vitest run src/game/squad` — 전부 통과
@@ -219,6 +219,11 @@ Task: T01-squad-renderer
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료
+- [x] 검증 통과
+- commit: see this task's commit in Git history
+- 2026-11-27 실행 기록:
+  - 새 파일: `squadProjection.ts`, `squadAssets.ts`, `SquadInput.ts`, `SquadScene.ts`, `createSquadGameConfig.ts`, `SquadGame.tsx`와 테스트 3개(10 tests). squad 전체 7 files 50 tests 통과, typecheck·lint 0 오류, build 성공(메인 청크 `index-*.js` 610.41KB로 변화 없음).
+  - 유닛 스프라이트 원점은 (0.5, 360/384)이다(프레임의 발 기준선). 키 1.2m는 프레임 안 최대 포즈 높이 336px에 대응한다(`FRAME_CONTENT_PX`).
+  - 직선 도로의 가장자리는 투영 후에도 직선이라, 도로·가장자리 띠를 근·원 4점 사각형으로 그린다.
+  - 실제 화면 렌더링은 화면 연결 후 P03-T04 브라우저 점검에서 확인한다.
