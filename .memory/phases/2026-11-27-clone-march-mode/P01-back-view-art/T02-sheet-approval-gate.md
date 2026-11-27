@@ -1,6 +1,6 @@
 # Task: T02 Sheet Approval Gate
 
-## Status: pending
+## Status: done
 
 ## Goal
 사용자가 ChatGPT로 생성해 저장한 뒷모습 시트 5장이 레이아웃 계약과 화풍 기준을 만족하는지 검사하고, 사용자에게 캐릭터별 승인을 받아 이 파일에 기록한다. D04와 D06에 따라 5장이 모두 승인되어야 T03과 P02 이후를 진행할 수 있다.
@@ -47,16 +47,16 @@
 ## Approval Log
 | 캐릭터 | 파일 | 규격 | 시각 검토 요약 | 사용자 결정 | 날짜 |
 | --- | --- | --- | --- | --- | --- |
-| Aokumo Rin | `aokumo-rin-back-motion.png` | - | - | pending | - |
-| Shizuki Toa | `shizuki-toa-back-motion.png` | - | - | pending | - |
-| Cogane Rang | `cogane-rang-back-motion.png` | - | - | pending | - |
-| Hanayo Hiyori | `hanayo-hiyori-back-motion.png` | - | - | pending | - |
-| Tokino Mary | `tokino-mary-back-motion.png` | - | - | pending | - |
+| Aokumo Rin | `aokumo-rin-back-motion.png` | 1536×1024 PNG, 모서리 253 | 2차(2행만 수정). 2행 빗자루를 앞으로 들어 솔이 오른쪽 어깨 위로 보임. 행별 분리 8/8/1, 1행 최소 간격 6px | approved | 2026-11-27 |
+| Shizuki Toa | `shizuki-toa-back-motion.png` | 1536×1024 PNG, 모서리 254 | 2차(2A안, 2행만 수정). 총을 앞으로 겨눠 오른쪽 어깨에 개머리판만 보임. 분리 8/8/1, 최소 간격 31px | approved (2A) | 2026-11-27 |
+| Cogane Rang | `cogane-rang-back-motion.png` | 1536×1024 PNG, 모서리 254 | 1차. 2행 쇠몽둥이 머리가 오른쪽 어깨 위. 꼬리·방울·귀 일치. 발밑에 아주 옅은 그림자. 분리 8/8/1, 최소 간격 30px | approved | 2026-11-27 |
+| Hanayo Hiyori | `hanayo-hiyori-back-motion.png` | 1536×1024 PNG, 모서리 254 | 1차. 2행 새장을 머리 위로 들어 올림. 허리의 격자 장식은 원본 BACK 그림에도 있음. 분리 8/8/1, 최소 간격 17px | approved | 2026-11-27 |
+| Tokino Mary | `tokino-mary-back-motion.png` | 1536×1024 PNG, 모서리 254 | 1차. 2행 곰인형 귀가 어깨 위로 보임. 리본 꼬리·줄무늬 양말 일치. 분리 8/8/1, 최소 간격 20px | approved | 2026-11-27 |
 
 ## Acceptance Criteria
-- [ ] 5개 `*-back-motion.png`가 모두 1536×1024 PNG이다.
-- [ ] Approval Log의 5행이 모두 사용자 결정 `approved`이고 날짜가 있다.
-- [ ] 기존 원본 참조 파일은 변경되지 않았다.
+- [x] 5개 `*-back-motion.png`가 모두 1536×1024 PNG이다.
+- [x] Approval Log의 5행이 모두 사용자 결정 `approved`이고 날짜가 있다.
+- [x] 기존 원본 참조 파일은 변경되지 않았다.
 
 ## Validation
 - I01의 node 명령 — 5줄 모두 `1536x1024 png`
@@ -75,6 +75,12 @@ Task: T02-sheet-approval-gate
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료
+- [x] 검증 통과
+- commit: see this task's commit in Git history
+- 2026-11-27 실행 기록:
+  - **생성 방법 변경(사용자 승인)**: 사용자가 직접 생성하는 대신, 사용자 요청에 따라 Claude가 Claude in Chrome으로 사용자의 ChatGPT(로그인된 Chrome)를 조작해 생성했다. 캐릭터마다 새 채팅에서 참조 이미지 3장을 업로드하고 프롬프트를 입력한 뒤, 결과를 다운로드했다. 사용자 다운로드 폴더에 사본 8개가 남아 있다(`*-back-motion*.png`).
+  - **프롬프트 개선**: Rin 1차 결과는 2행 빗자루가 옆으로 뻗어 이웃 포즈와 겹쳤다(행 분리 4개). 그래서 나머지 4명은 처음부터 다음 두 문구를 넣었다. (1) 공격 소품을 "앞(화면 안쪽)으로, 옆으로 뻗지 않게" 든다. (2) "각 프레임은 1/8 폭 안, 이웃과 24px 이상 흰 여백". `docs/squad-back-sheet-guide.md` 4절 프롬프트를 실제 사용한 개선판으로 갱신하고, 7절에 2행만 다시 그리는 수정 요청 예시를 추가했다.
+  - **수정 요청**: Rin은 2행만 다시 그리게 했다(1·3행 유지 확인). Toa는 ChatGPT가 두 안을 줬고, 사용자가 2행을 앞으로 겨누는 2A로 수정한 안을 선택했다. Toa의 다른 변형 A는 2행이 7개로 분리되고 정지 포즈가 행 경계에 닿아 제외했다.
+  - **분리 사전 측정**: 흰색 판정 `min(R,G,B) < 235`, 열 점유 기준으로 측정했다. 5장 모두 8/8/1로 분리된다. **Rin 1행 최소 간격은 6px**이라, T03 기본값 `DEFAULT_MERGE_GAP_PX = 10`이면 포즈 두 개가 합쳐진다. T03에서 Rin에 `mergeGapPx: 4` override가 필요하다(T03 청사진 I03에 메모 추가).
+  - **T03 주의**: Rang 발밑의 옅은 회색 그림자는 배경 제거 후 proof에서 확인한다. 남으면 `clearFloorShadow`를 쓴다. Rin·Hiyori·Rang의 흰/은색 머리 가장자리도 proof에서 확인한다.

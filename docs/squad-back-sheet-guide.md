@@ -47,9 +47,10 @@ draw a clean sprite sheet of Aokumo Rin seen from directly BEHIND (back view, ca
 in the same chibi SD proportions, line art and soft cel shading as the motion study.
 Canvas: landscape 1536x1024, pure flat white background (#FFFFFF).
 Row 1 (top third): 8 frames of a back-view running cycle, left to right, evenly spaced, not touching.
-Row 2 (middle third): 8 frames of a back-view running cycle while pointing her broom forward with both hands like a wand, evenly spaced, not touching.
+Row 2 (middle third): 8 frames of a back-view running cycle while holding the broom with both hands and pointing it straight FORWARD, away from the viewer into the distance, with the broom raised so the bristle head shows just above her right shoulder; the broom must NOT stick out sideways. Evenly spaced, not touching.
 Row 3 (bottom third): 1 standing back-view pose, centered.
 In row 1 the character holds her broom (dark handle, brown bristles) low at her side in one hand.
+Every frame must stay inside its own 1/8-width column with at least 24 pixels of pure white space between neighbouring frames; nothing may overlap a neighbouring frame.
 Keep every frame the same scale and the same foot baseline. Keep costume, hair and prop identical to the references:
 very long silver-white twin tails with royal-blue streaks tied with dark navy ribbons, frilled black-and-white maid headdress with blue bows,
 navy and royal-blue maid dress with white frills and a white apron tied in a bow at the back, white socks, blue shoes.
@@ -65,9 +66,10 @@ draw a clean sprite sheet of Shizuki Toa seen from directly BEHIND (back view, c
 in the same chibi SD proportions, line art and soft cel shading as the motion study.
 Canvas: landscape 1536x1024, pure flat white background (#FFFFFF).
 Row 1 (top third): 8 frames of a back-view running cycle, left to right, evenly spaced, not touching.
-Row 2 (middle third): 8 frames of a back-view running cycle while aiming her purple shotgun forward with both hands, evenly spaced, not touching.
+Row 2 (middle third): 8 frames of a back-view running cycle while aiming her purple shotgun straight FORWARD, away from the viewer into the distance: the stock is pressed against her right shoulder, both hands hold the gun, and the barrel points into the scene so it is mostly hidden by her head; the gun must NOT be held horizontally or stick out sideways. Evenly spaced, not touching.
 Row 3 (bottom third): 1 standing back-view pose, centered.
-In row 1 the character carries her purple shotgun on her shoulder.
+In row 1 the character carries her purple shotgun resting on her shoulder, kept close to her body.
+Every frame must stay inside its own 1/8-width column with at least 24 pixels of pure white space between neighbouring frames; nothing may overlap a neighbouring frame.
 Keep every frame the same scale and the same foot baseline. Keep costume, hair and prop identical to the references:
 long black hair with a purple sheen in low twin tails tied with fluffy white hair ties, black blazer over a grey shirt with a magenta bow,
 purple plaid pleated skirt, black knee socks, black shoes, purple double-barrel shotgun with a small ghost charm.
@@ -83,9 +85,10 @@ draw a clean sprite sheet of Cogane Rang seen from directly BEHIND (back view, c
 in the same chibi SD proportions, line art and soft cel shading as the motion study.
 Canvas: landscape 1536x1024, pure flat white background (#FFFFFF).
 Row 1 (top third): 8 frames of a back-view running cycle, left to right, evenly spaced, not touching.
-Row 2 (middle third): 8 frames of a back-view running cycle while thrusting her black spiked club forward with both hands, evenly spaced, not touching.
+Row 2 (middle third): 8 frames of a back-view running cycle while thrusting her black spiked club straight FORWARD, away from the viewer into the distance, held with both hands so the spiked head shows just above her right shoulder; the club must NOT stick out sideways. Evenly spaced, not touching.
 Row 3 (bottom third): 1 standing back-view pose, centered.
-In row 1 the character carries her black spiked club over her shoulder.
+In row 1 the character carries her black spiked club upright over her shoulder, kept close to her body. Keep her striped tiger tail close to her legs.
+Every frame must stay inside its own 1/8-width column with at least 24 pixels of pure white space between neighbouring frames; nothing may overlap a neighbouring frame.
 Keep every frame the same scale and the same foot baseline. Keep costume, hair and prop identical to the references:
 messy silver-grey hair with orange-striped tiger ears and large golden bells on both sides of the head, black crop top,
 wide white kimono-style sleeves with gold trim, brown and gold short skirt, white leg wraps, black shoes,
@@ -102,9 +105,10 @@ draw a clean sprite sheet of Hanayo Hiyori seen from directly BEHIND (back view,
 in the same chibi SD proportions, line art and soft cel shading as the motion study.
 Canvas: landscape 1536x1024, pure flat white background (#FFFFFF).
 Row 1 (top third): 8 frames of a back-view running cycle, left to right, evenly spaced, not touching.
-Row 2 (middle third): 8 frames of a back-view running cycle while holding her black birdcage raised forward with both hands, evenly spaced, not touching.
+Row 2 (middle third): 8 frames of a back-view running cycle while holding her black birdcage raised straight FORWARD with both hands at head height, so the top of the cage peeks above her head; the cage must NOT stick out sideways. Evenly spaced, not touching.
 Row 3 (bottom third): 1 standing back-view pose, centered.
-In row 1 the character holds her black birdcage (with a pink spirit flame inside) at her side.
+In row 1 the character carries her black birdcage (with a pink spirit flame inside) close to her side. Keep her sheer cape close to her body.
+Every frame must stay inside its own 1/8-width column with at least 24 pixels of pure white space between neighbouring frames; nothing may overlap a neighbouring frame.
 Keep every frame the same scale and the same foot baseline. Keep costume, hair and prop identical to the references:
 long light ash-brown twin tails fading to pink and pale yellow at the tips, large white bow headdress with a pink cherry blossom,
 white and pink frilly dress with grey plaid accents and a long sheer white cape, white socks, black shoes.
@@ -121,9 +125,10 @@ draw a clean sprite sheet of Tokino Mary seen from directly BEHIND (back view, c
 in the same chibi SD proportions, line art and soft cel shading as the motion study.
 Canvas: landscape 1536x1024, pure flat white background (#FFFFFF).
 Row 1 (top third): 8 frames of a back-view running cycle, left to right, evenly spaced, not touching.
-Row 2 (middle third): 8 frames of a back-view running cycle while holding her teddy bear out forward with both hands, evenly spaced, not touching.
+Row 2 (middle third): 8 frames of a back-view running cycle while holding her teddy bear out straight FORWARD with both hands at head height, so the bear's ears peek above her shoulder; the bear must NOT stick out sideways. Evenly spaced, not touching.
 Row 3 (bottom third): 1 standing back-view pose, centered.
-In row 1 the character hugs her teddy bear under one arm.
+In row 1 the character hugs her teddy bear against her chest. Keep her long hair and the black ribbon tails close to her body.
+Every frame must stay inside its own 1/8-width column with at least 24 pixels of pure white space between neighbouring frames; nothing may overlap a neighbouring frame.
 Keep every frame the same scale and the same foot baseline. Keep costume, hair and prop identical to the references:
 very long wavy blonde hair with a black-and-teal ribbon and a gold button hair clip, black gothic lolita dress with white frills,
 teal bows and a large black bow with long ribbon tails at the back, black-and-white striped socks, black shoes,
@@ -160,6 +165,8 @@ projectiles or magic effects. Do not crop any part of the character or prop.
 - **회색 배경**: 배경이 회색이나 연한 색으로 나오면 "pure flat white #FFFFFF background, no shading on the background"를 다시 강조합니다.
 - **포즈가 붙음**: 포즈끼리 붙어 있으면 "leave a clear white gap of at least 12 pixels between every frame"를 덧붙입니다.
 - **원본과 다름**: 원본에 없는 장식이나 소품이 생기면 참조 패널 이미지를 다시 올리고 "match the BACK view in the reference panel exactly"를 요청합니다.
+- **2행만 다시 그리기**(2026-11-27에 실제로 쓴 요청): "Keep rows 1 and 3 exactly as they are. Redraw only row 2 (8 frames): … points it straight FORWARD, away from the viewer into the distance … must NOT stick out sideways. Every frame must stay inside its own 1/8-width column with at least 24 pixels of pure white space between neighbouring frames." ChatGPT가 이미지를 두 장 주면 "Use the second image as the base."처럼 기준 이미지를 지정합니다.
+- **ChatGPT 입력 팁**: 메시지 입력창에서 Enter를 누르면 바로 전송됩니다. 프롬프트를 붙여 넣을 때 줄바꿈 때문에 중간에 전송되지 않게, 한 줄로 붙여 넣거나 Shift+Enter로 줄을 바꿉니다.
 - 예전에 이미지 생성 AI 초안이 포즈가 바뀌고 배경 찌꺼기가 남아 탈락한 적이 있습니다(`.memory/decisions/2026-10-26-rin-unified-motion.md`). 최종 판단은 반드시 원본과 나란히 놓고 비교해서 내립니다.
 
 ## 8. 다음 단계
