@@ -1,6 +1,6 @@
 # Task: T03 App Integration and Result
 
-## Status: pending
+## Status: done
 
 ## Goal
 플레이어가 실제 앱에서 분신 대행진을 시작하고 끝낼 수 있게 화면 흐름을 연결한다.
@@ -176,10 +176,10 @@
   - 테스트 전후로 `localStorage.removeItem('running-action:squad-records:v1')`
 
 ## Acceptance Criteria
-- [ ] 모드 선택에 카드 3개가 보이고, 분신 대행진 흐름이 결과 화면과 기록 저장까지 이어진다.
-- [ ] squad 흐름에서 5명이 모두 선택 가능하고, 러너 흐름의 해금 규칙은 그대로다.
-- [ ] 기존 App·CharacterSelect·RunScreen 테스트를 포함한 전체 테스트가 통과한다.
-- [ ] `npm run build`의 메인 청크에 Phaser가 새로 들어가지 않는다(`SquadRunScreen`은 lazy, 결과 화면은 `squadFormat.ts`만 import).
+- [x] 모드 선택에 카드 3개가 보이고, 분신 대행진 흐름이 결과 화면과 기록 저장까지 이어진다.
+- [x] squad 흐름에서 5명이 모두 선택 가능하고, 러너 흐름의 해금 규칙은 그대로다.
+- [x] 기존 App·CharacterSelect·RunScreen 테스트를 포함한 전체 테스트가 통과한다.
+- [x] `npm run build`의 메인 청크에 Phaser가 새로 들어가지 않는다(`SquadRunScreen`은 lazy, 결과 화면은 `squadFormat.ts`만 import).
 
 ## Validation
 - `npx vitest run src/app src/App.test.tsx` — 전부 통과
@@ -200,6 +200,10 @@ Task: T03-app-integration-and-result
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료
+- [x] 검증 통과
+- commit: see this task's commit in Git history
+- 2026-11-27 실행 기록:
+  - 새 테스트: ModeSelect 1, CharacterSelect squad 변형 2(squad·기본), SquadResultScreen 3, App Clone March 흐름 1. 전체 72 files 443 tests 통과, typecheck·lint 0 오류.
+  - 빌드: Phaser가 RunScreen·SquadRunScreen이 공유하는 지연 청크(번들러가 `CountdownOverlay-*.js`로 이름 붙임, 약 1.17MB)로 분리됐다. 그래서 `RunScreen-*.js`는 1,326KB에서 129KB로 줄었다. 메인 `index-*.js`는 610KB에서 618KB(+8KB, 결과 화면·기록 저장소·모드 카드)이고 Phaser는 들어가지 않았다. `SquadRunScreen-*.js`는 31.5KB다.
+  - CharacterSelect squad 변형에서는 `profile`을 넘기지 않아 러너 스토리 해금(Toa·Rang)이 적용되지 않는다(D06). 코인 상점 버튼도 숨긴다.

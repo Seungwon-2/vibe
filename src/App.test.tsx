@@ -81,6 +81,17 @@ vi.mock('./game/runner/RunnerGame', async () => {
   };
 });
 
+vi.mock('./app/screens/SquadRunScreen', () => ({
+  SquadRunScreen: ({ characterId, onFinish }: { characterId: string; onFinish(result: unknown): void }) => (
+    <div data-testid="squad-run-mock" data-character={characterId}>
+      <button type="button" onClick={() => onFinish({
+        characterId, outcome: 'victory', remainingUnits: 30, elapsedMs: 179_800, sectionReached: 3,
+        bossesDefeated: 3, enemiesDefeated: 250, finishedAtIso: '2026-11-27T00:00:00.000Z',
+      })}>finish squad mock</button>
+    </div>
+  ),
+}));
+
 import App from './App';
 
 function openEndlessCharacterSelect(): void {
@@ -335,5 +346,29 @@ describe('App flow', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByText(/최고 기록 조회 안내:/)).toBeInTheDocument();
     expect(runGatewayMock.submitRun).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Clone March flow', () => {
+  const SQUAD_RECORDS_KEY = 'running-action:squad-records:v1';
+  beforeEach(() => localStorage.removeItem(SQUAD_RECORDS_KEY));
+  afterEach(() => localStorage.removeItem(SQUAD_RECORDS_KEY));
+
+  it('runs Clone March from mode select to a saved result and back to the runner flow', async () => {
+    render(<App />);
+    fireEvent.click(document.querySelector('.home-start')!);
+    fireEvent.click(document.querySelector('.mode-option--squad')!);
+    expect(screen.getByRole('heading', { name: '누구의 분신 부대로 출발할까요?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /출발하기/ }));
+    expect(await screen.findByTestId('squad-run-mock')).toHaveAttribute('data-character', 'player-default');
+
+    fireEvent.click(screen.getByRole('button', { name: 'finish squad mock' }));
+    expect(screen.getByRole('heading', { name: '분신 대행진 돌파!' })).toBeInTheDocument();
+    expect(audioMock.playEffect).toHaveBeenCalledWith('victory');
+    expect(localStorage.getItem(SQUAD_RECORDS_KEY)).toContain('"remainingUnits":30');
+
+    fireEvent.click(screen.getByRole('button', { name: '모드 선택으로' }));
+    fireEvent.click(document.querySelector('.mode-option--endless')!);
+    expect(screen.getByRole('heading', { name: '누구와 달려볼까요?' })).toBeInTheDocument();
   });
 });

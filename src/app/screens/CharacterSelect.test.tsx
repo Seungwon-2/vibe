@@ -99,4 +99,22 @@ describe('CharacterSelect', () => {
     expect(onBack).toHaveBeenCalledOnce();
     expect(onShop).toHaveBeenCalledOnce();
   });
+
+  it('offers all five characters with Clone March wording and passives in the squad variant', () => {
+    const onConfirm = vi.fn();
+    render(<CharacterSelect variant="squad" selectedCharacterId="player-default" onConfirm={onConfirm} onBack={vi.fn()} />);
+    expect(screen.getByRole('heading', { name: '누구의 분신 부대로 출발할까요?' })).toBeInTheDocument();
+    const cards = within(screen.getByRole('group', { name: '플레이할 캐릭터' })).getAllByRole('button');
+    expect(cards).toHaveLength(5);
+    for (const card of cards) expect(card).toBeEnabled();
+    expect(screen.getByText('구름 지원군')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /출발하기/ }));
+    expect(onConfirm).toHaveBeenCalledWith('player-default');
+  });
+
+  it('keeps the runner wording when no variant is given', () => {
+    render(<CharacterSelect selectedCharacterId="player-default" onConfirm={vi.fn()} onBack={vi.fn()} />);
+    expect(screen.getByRole('heading', { name: '누구와 달려볼까요?' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /달리기 시작/ })).toBeInTheDocument();
+  });
 });

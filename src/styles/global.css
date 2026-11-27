@@ -2597,6 +2597,8 @@ body:has(.selector-shell--runner),
 .progression-primary { border: 0; background: linear-gradient(105deg, #ffdc8d, #ff9fbc); color: #37294c; }
 .progression-primary:disabled { opacity: .5; }
 .mode-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+/* Three cards side by side; the narrower-screen single-column rules below still win. */
+.mode-options--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .mode-option, .stage-option {
   display: grid;
   min-width: 0;
@@ -2747,6 +2749,7 @@ body:has(.selector-shell--runner),
 .mode-option__art::after { width: 110px; height: 110px; right: 34px; bottom: -82px; background: rgb(255 255 255 / 54%); }
 .mode-option--endless .mode-option__art { background: linear-gradient(120deg, #d7eaff, #e6e5ff 56%, #ffe8d6); }
 .mode-option--story .mode-option__art { background: linear-gradient(120deg, #e4f3e8, #e2e9ff 56%, #f5e5ff); }
+.mode-option--squad .mode-option__art { background: linear-gradient(120deg, #ffe4ec, #e8e4ff 56%, #dff3ff); }
 .mode-option__icon {
   z-index: 1;
   display: grid;

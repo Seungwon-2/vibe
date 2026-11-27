@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CharacterSelect } from './app/screens/CharacterSelect';
 import { MainMenu } from './app/screens/MainMenu';
-import { ModeSelect } from './app/screens/ModeSelect';
+import { ModeSelect, type ModeSelectChoice } from './app/screens/ModeSelect';
+import { SquadResultScreen } from './app/screens/SquadResultScreen';
 import { RankingScreen } from './app/screens/RankingScreen';
 import { PersonalHistoryScreen } from './app/screens/PersonalHistoryScreen';
 import { RunResult } from './app/screens/RunResult';
@@ -32,13 +33,21 @@ import { ResumeSessionDialog } from './app/components/ResumeSessionDialog';
 import { moveDirectionalFocus } from './app/keyboardNavigation';
 import { browserRunnerSessionStore, getSessionStoreWarning } from './services/RunnerSessionStore';
 import type { RunnerActiveSession, RunnerSessionEnvelope, RunnerSessionScope, RunnerTerminalSession } from './game/runner/runnerSessionTypes';
+import type { SquadResult } from './game/squad/squadTypes';
+import { browserSquadRecordStore, type SquadRecordDecision } from './services/SquadRecordStore';
 
 const RunScreen = lazy(async () => {
   const module = await import('./app/screens/RunScreen');
   return { default: module.RunScreen };
 });
 
-type AppScreen = 'menu' | 'mode-select' | 'character-select' | 'stage-select' | 'run' | 'result' | 'rankings' | 'personal-history' | 'achievements' | 'shop';
+const SquadRunScreen = lazy(async () => {
+  const module = await import('./app/screens/SquadRunScreen');
+  return { default: module.SquadRunScreen };
+});
+
+type AppScreen = 'menu' | 'mode-select' | 'character-select' | 'stage-select' | 'run' | 'result' | 'rankings' | 'personal-history' | 'achievements' | 'shop'
+  | 'squad-run' | 'squad-result';
 type FinishedRun = {
   runId: number;
   result: RunnerResult;
@@ -81,7 +90,7 @@ function App(): React.JSX.Element {
   useEffect(() => {
     const handleDirectionalFocus = (event: globalThis.KeyboardEvent): void => {
       // Arrow keys remain gameplay controls. Dialog buttons stay keyboard navigable while paused.
-      if (screen === 'run' && !(event.target instanceof Element
+      if ((screen === 'run' || screen === 'squad-run') && !(event.target instanceof Element
         && event.target.closest('[role="dialog"], [role="alertdialog"]'))) return;
       moveDirectionalFocus(event);
     };
@@ -91,6 +100,10 @@ function App(): React.JSX.Element {
   const [selectedCharacterId, setSelectedCharacterId] = useState<CharacterId>('player-default');
   const [selectedMode, setSelectedMode] = useState<RunnerMode>('endless');
   const [selectedStageId, setSelectedStageId] = useState<StoryStageId>('dawn-city');
+  const [squadSelected, setSquadSelected] = useState(false);
+  const [squadRunId, setSquadRunId] = useState(0);
+  const squadFinishedRunId = useRef<number | null>(null);
+  const [squadFinished, setSquadFinished] = useState<{ result: SquadResult; decision: SquadRecordDecision } | null>(null);
   const [profile, setProfile] = useState(() => browserPlayerProfileStore.load());
   const [finishedRun, setFinishedRun] = useState<FinishedRun | null>(null);
   const [runId, setRunId] = useState(0);
@@ -218,7 +231,7 @@ function App(): React.JSX.Element {
   }, [audioPreferences]);
 
   useEffect(() => {
-    if (screen !== 'run') browserRunnerMusic.play('title');
+    if (screen !== 'run' && screen !== 'squad-run') browserRunnerMusic.play('title');
   }, [screen]);
 
   useEffect(() => {
@@ -425,6 +438,16 @@ function App(): React.JSX.Element {
     setScreen('run');
   }
 
+  function startSquadRun(characterId: CharacterId): void {
+    // Start from this explicit button action while browser user activation is available.
+    browserRunnerAudio.unlock();
+    browserRunnerMusic.unlock();
+    setSelectedCharacterId(characterId);
+    setSquadFinished(null);
+    setSquadRunId((id) => id + 1);
+    setScreen('squad-run');
+  }
+
   const localSignInPreview = import.meta.env.DEV
     && new URLSearchParams(window.location.search).get('preview') === 'sign-in';
 
@@ -469,9 +492,15 @@ function App(): React.JSX.Element {
   if (screen === 'character-select') {
     return (
       <CharacterSelect selectedCharacterId={selectedCharacterId}
-        profile={profile}
-        onShop={() => openShop('character-select')}
+        variant={squadSelected ? 'squad' : 'runner'}
+        // Clone March offers all five characters; runner story unlocks do not apply (D06).
+        profile={squadSelected ? undefined : profile}
+        onShop={squadSelected ? undefined : () => openShop('character-select')}
         onConfirm={(characterId) => {
+          if (squadSelected) {
+            startSquadRun(characterId);
+            return;
+          }
           setSelectedCharacterId(characterId);
           if (selectedMode === 'story') setScreen('stage-select');
           else startRun(characterId);
@@ -481,8 +510,13 @@ function App(): React.JSX.Element {
   }
 
   if (screen === 'mode-select') {
-    return <ModeSelect onSelect={(mode) => {
-      setSelectedMode(mode);
+    return <ModeSelect onSelect={(mode: ModeSelectChoice) => {
+      if (mode === 'squad') {
+        setSquadSelected(true);
+      } else {
+        setSquadSelected(false);
+        setSelectedMode(mode);
+      }
       setScreen('character-select');
     }} onBack={() => setScreen('menu')} />;
   }
@@ -564,6 +598,33 @@ function App(): React.JSX.Element {
           }} />
       </Suspense>
     );
+  }
+
+  if (screen === 'squad-run') {
+    const currentSquadRunId = squadRunId;
+    return (
+      <Suspense fallback={<main className="run-screen run-screen--loading" role="status">게임을 준비하고 있어요…</main>}>
+        <SquadRunScreen key={`squad:${currentSquadRunId}:${selectedCharacterId}`} characterId={selectedCharacterId}
+          audioPreferences={audioPreferences} onAudioPreferencesChange={setAudioPreferences}
+          onUnlockAudio={() => browserRunnerAudio.unlock()}
+          onExit={() => setScreen('menu')}
+          onFinish={(result) => {
+            if (squadFinishedRunId.current === currentSquadRunId) return;
+            squadFinishedRunId.current = currentSquadRunId;
+            browserRunnerAudio.playEffect(result.outcome === 'victory' ? 'victory' : 'game-over');
+            const decision = browserSquadRecordStore.record(result);
+            setSquadFinished({ result, decision });
+            setScreen('squad-result');
+          }} />
+      </Suspense>
+    );
+  }
+
+  if (screen === 'squad-result' && squadFinished) {
+    return <SquadResultScreen result={squadFinished.result} decision={squadFinished.decision}
+      onRetry={() => startSquadRun(squadFinished.result.characterId)}
+      onChooseCharacter={() => setScreen('character-select')}
+      onModeSelect={() => setScreen('mode-select')} />;
   }
 
   if (screen === 'result' && finishedRun) {
