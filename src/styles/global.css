@@ -2693,7 +2693,6 @@ body:has(.selector-shell--runner),
   .progression-screen--stages .stage-select-footer { grid-template-columns: 1fr 1fr; }
   .progression-screen--stages .stage-select-footer .progression-primary { grid-column: 1 / -1; justify-self: stretch; }
   .mode-option { grid-template-columns: auto 1fr; align-items: center; gap: 8px 14px; padding: 16px; }
-  .mode-option span:last-child { grid-column: 2; }
   .stage-select-footer { align-items: stretch; flex-direction: column-reverse; }
   .achievement-list { grid-template-columns: minmax(0, 1fr); }
   .shop-items { grid-template-columns: minmax(0, 1fr); }
