@@ -1,6 +1,6 @@
 # Task: T01 Squad Model and Course
 
-## Status: pending
+## Status: done
 
 ## Goal
 분신 대행진 시뮬레이션의 기반을 만든다. 상태·이벤트 타입, 튜닝 상수, 캐릭터별 패시브, 부대 대형 계산, 3구간 코스 데이터가 대상이다. 모두 순수 TypeScript이고 vitest로 검증된다. T02 시뮬레이션 엔진과 P03 렌더러가 같은 정의를 공유해야 숫자와 규칙이 어긋나지 않는다.
@@ -267,9 +267,9 @@
 - passives: 다섯 캐릭터 모두 정의가 있고 `name`·`effectLabel`이 비어 있지 않다; Rin `startUnitBonus 2`, Toa `crateDamageMultiplier 1.2`, Rang `bossDamageMultiplier 1.1`, Hiyori `gateIncrementBonus 1`, Mary `contactGuardEvery 5`; 나머지 필드는 기본값이다.
 
 ## Acceptance Criteria
-- [ ] `src/game/squad/`에 `squadTypes.ts`, `squadConfig.ts`, `squadPassives.ts`, `squadFormation.ts`, `squadCourse.ts`와 테스트 3개가 있다.
-- [ ] 새 테스트가 모두 통과하고 기존 366개 테스트도 통과한다.
-- [ ] `src/game/runner/**`와 `src/game/characters/**`는 수정하지 않았다(타입 import만).
+- [x] `src/game/squad/`에 `squadTypes.ts`, `squadConfig.ts`, `squadPassives.ts`, `squadFormation.ts`, `squadCourse.ts`와 테스트 3개가 있다.
+- [x] 새 테스트가 모두 통과하고 기존 366개 테스트도 통과한다.
+- [x] `src/game/runner/**`와 `src/game/characters/**`는 수정하지 않았다(타입 import만).
 
 ## Validation
 - `npx vitest run src/game/squad` — 새 테스트 전부 통과
@@ -291,6 +291,10 @@ Task: T01-squad-model-and-course
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료
+- [x] 검증 통과
+- commit: see this task's commit in Git history
+- 2026-11-27 실행 기록:
+  - 코스 데이터는 `as` 캐스트 없이 `SquadGateSpec[]`·`SquadWaveSpec[]`·`SquadCrateSpec[]`·`SquadBossSpec[]`로 타입을 붙인 상수를 만든 뒤 `Object.freeze`했다. 보상 종류 오타 등을 typecheck가 잡는다.
+  - 패시브는 공통 기본값 `NO_BONUS`를 펼친 뒤 캐릭터별 값만 덮어쓴다(청사진의 "명시하지 않은 필드는 기본값" 규칙).
+  - 검증: `npx vitest run src/game/squad` 3 files 16 tests passed, `npm test` 64 files 382 tests passed(기존 366 + 16), `typecheck`·`lint` 0 오류. `src/game/runner`·`src/game/characters` diff 없음.

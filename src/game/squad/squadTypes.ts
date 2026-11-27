@@ -1,0 +1,86 @@
+import type { CharacterId } from '../characters/characterTypes';
+import type { RunnerBiomeId } from '../runner/runnerTypes';
+
+export type SquadPhase = 'ready' | 'running' | 'paused' | 'victory' | 'defeat';
+export type SquadSectionIndex = 1 | 2 | 3;
+export type SquadUpgradeKind = 'fireRate' | 'damage' | 'multishot';
+export type SquadUpgradeLevels = Record<SquadUpgradeKind, number>;
+export type SquadSide = 'left' | 'right';
+
+export type SquadGateSide =
+  | { kind: 'add'; value: number } // value may be negative; shooting raises it
+  | { kind: 'multiply'; factor: 2 | 3 }; // never changes
+
+export type SquadGateSpec = Readonly<{ z: number; left: SquadGateSide; right: SquadGateSide }>;
+export type SquadWaveSpec = Readonly<{ z: number; x: number; count: number; hp: number }>;
+export type SquadCrateSpec = Readonly<{ z: number; x: number; hp: number; reward: SquadUpgradeKind }>;
+export type SquadBossSpec = Readonly<{ z: number; kind: 'mid' | 'final'; hp: number; rosterSlot: 0 | 1 | 2 }>;
+export type SquadCourse = Readonly<{
+  gates: readonly SquadGateSpec[];
+  waves: readonly SquadWaveSpec[];
+  crates: readonly SquadCrateSpec[];
+  bosses: readonly SquadBossSpec[];
+}>;
+export type SquadSectionDefinition = Readonly<{
+  index: SquadSectionIndex; biomeId: RunnerBiomeId; startZ: number; label: string;
+}>;
+
+export type SquadGatePair = {
+  id: string; z: number; left: SquadGateSide; right: SquadGateSide;
+  lastHitVolley: Record<SquadSide, number>; // -1 = never hit
+  passed: boolean; chosenSide: SquadSide | null;
+};
+export type SquadEnemy = { id: string; x: number; z: number; hp: number; maxHp: number; characterId: CharacterId; alive: boolean };
+export type SquadCrate = { id: string; x: number; z: number; hp: number; maxHp: number; reward: SquadUpgradeKind; broken: boolean; passed: boolean };
+export type SquadBoss = { id: string; kind: 'mid' | 'final'; z: number; hp: number; maxHp: number; characterId: CharacterId; defeated: boolean; settled: boolean };
+export type SquadProjectile = { id: number; volleyId: number; x: number; z: number; vx: number; damage: number; travelledM: number; alive: boolean };
+export type SquadPendingWave = SquadWaveSpec & { id: string; waveIndex: number };
+
+export type SquadState = {
+  characterId: CharacterId;
+  enemyRoster: readonly CharacterId[]; // the four other characters, CHARACTERS order
+  phase: SquadPhase;
+  z: number; x: number;
+  units: number;
+  elapsedMs: number;
+  section: SquadSectionIndex;
+  upgrades: SquadUpgradeLevels;
+  firing: boolean;
+  fireCooldownMs: number;
+  nextVolleyId: number;
+  nextProjectileId: number;
+  contactCount: number;
+  enemiesDefeated: number;
+  bossesDefeated: number;
+  gates: SquadGatePair[];
+  enemies: SquadEnemy[];
+  crates: SquadCrate[];
+  bosses: SquadBoss[];
+  projectiles: SquadProjectile[];
+  pendingWaves: SquadPendingWave[]; // sorted by z, removed when spawned
+};
+
+export type SquadInput = Readonly<{ axis: -1 | 0 | 1; targetX: number | null }>;
+
+export type SquadEvent =
+  | { type: 'volley'; count: number }
+  | { type: 'gate-hit'; gateId: string; side: SquadSide; value: number }
+  | { type: 'gate-passed'; gateId: string; side: SquadSide; unitsBefore: number; unitsAfter: number }
+  | { type: 'enemy-defeated'; enemyId: string }
+  | { type: 'units-lost'; count: number; cause: 'enemy' | 'gate' | 'boss'; guarded: boolean }
+  | { type: 'crate-broken'; crateId: string; reward: SquadUpgradeKind; level: number; bonusUnits: number }
+  | { type: 'boss-defeated'; bossId: string; kind: 'mid' | 'final'; byContact: boolean }
+  | { type: 'section-changed'; section: SquadSectionIndex }
+  | { type: 'finished'; outcome: 'victory' | 'defeat' };
+
+export type SquadHudSnapshot = Readonly<{
+  phase: SquadPhase; units: number; elapsedMs: number; section: SquadSectionIndex;
+  upgrades: Readonly<SquadUpgradeLevels>;
+  boss: Readonly<{ kind: 'mid' | 'final'; hp: number; maxHp: number }> | null;
+}>;
+
+export type SquadResult = Readonly<{
+  characterId: CharacterId; outcome: 'victory' | 'defeat';
+  remainingUnits: number; elapsedMs: number; sectionReached: SquadSectionIndex;
+  bossesDefeated: number; enemiesDefeated: number; finishedAtIso: string;
+}>;
