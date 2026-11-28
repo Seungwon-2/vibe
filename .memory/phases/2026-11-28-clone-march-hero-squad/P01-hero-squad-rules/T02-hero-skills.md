@@ -1,6 +1,6 @@
 # Task: T02 Hero Skills
 
-## Status: pending
+## Status: done
 
 ## Goal
 영웅마다 액티브 스킬 1개를 넣는다. 쿨다운이 차면 입력(`SquadInput.castSlots`)으로 발동하고, 시뮬레이션이 효과를 적용한다.
@@ -136,6 +136,13 @@ Task: T02-hero-skills
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료 (2026-11-28)
+- [x] 검증 통과
+  - `npx vitest run src/game/squad`: 8 files, 77 tests 통과(스킬 12개 케이스 포함). greedy 봇이 매 프레임 `castSlots: [0, 1, 2]`를 보내도록 바꾼 뒤에도 밸런스 3종이 통과해, 스킬 표 수치는 바꾸지 않았다.
+  - `npm test`: 73 files, 471 tests 통과. `npm run typecheck`, `npm run lint` 성공.
+- 청사진과 다르게 한 점:
+  - `skill-cast` 이벤트를 효과(피해 이벤트)보다 먼저 낸다. 이벤트 순서가 "발동 → 피해"로 읽히고, P02 렌더러가 효과 그림을 먼저 만들 수 있다.
+  - `moveProjectiles`의 `passive` 인자를 없애고 `state.passive`를 직접 읽는다. 피해 헬퍼 3개가 상태에서 배율을 읽기 때문이다.
+  - 피해 이벤트의 `amount`는 배율을 반영한 실제 감소량이고, 남은 HP로 자르지 않는다(초과 피해 포함).
+  - `SquadRunScreen.test.tsx`의 HUD fixture에 `skills: []`를 넣었다. `SquadHudSnapshot`에 필수 필드가 늘어 typecheck를 통과시키기 위해서다. 실제 카드 테스트는 P02-T02에서 추가한다.
+- commit: see this task's commit in Git history

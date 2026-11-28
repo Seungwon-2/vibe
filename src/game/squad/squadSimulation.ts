@@ -3,7 +3,8 @@ import type { CharacterId } from '../characters/characterTypes';
 import { SQUAD_CONFIG } from './squadConfig';
 import { SQUAD_COURSE, getSectionForZ } from './squadCourse';
 import { HERO_OFFSETS, getFormationRadius } from './squadFormation';
-import { combineSquadPassives, type SquadCombinedPassive } from './squadPassives';
+import { combineSquadPassives } from './squadPassives';
+import { getSquadSkill, skillLevelMultiplier } from './squadSkills';
 import type {
   SquadBoss, SquadCourse, SquadCrate, SquadEnemy, SquadEvent, SquadGatePair, SquadHeroSlot, SquadHudSnapshot, SquadInput,
   SquadPendingWave, SquadResult, SquadRunSetup, SquadSide, SquadState,
@@ -52,7 +53,9 @@ export function createSquadState(setup: SquadRunSetup, course: SquadCourse = SQU
   const ids = setup.heroes.map(({ characterId }) => characterId);
   const passive = combineSquadPassives(ids);
   return {
-    heroes: setup.heroes.map(({ characterId, level }) => ({ characterId, level, fireCooldownMs: 0 })),
+    heroes: setup.heroes.map(({ characterId, level }) => ({
+      characterId, level, fireCooldownMs: 0, skillReadyInMs: Math.round(getSquadSkill(characterId).cooldownMs / 2),
+    })),
     stageNumber: setup.stageNumber,
     passive,
     enemyRoster: getEnemyRoster(ids),
@@ -87,6 +90,7 @@ export function createSquadState(setup: SquadRunSetup, course: SquadCourse = SQU
     pendingWaves: course.waves
       .map((wave, waveIndex) => ({ ...wave, id: `wave-${wave.z}`, waveIndex }))
       .sort((left, right) => left.z - right.z),
+    buffs: { shieldMs: 0, rapidMs: 0 },
   };
 }
 
@@ -103,6 +107,9 @@ export function setSquadPaused(state: SquadState, paused: boolean): void {
 export function advanceSquad(state: SquadState, deltaMs: number, input: SquadInput): SquadEvent[] {
   const events: SquadEvent[] = [];
   if (state.phase !== 'running' || !Number.isFinite(deltaMs) || deltaMs <= 0) return events;
+  for (const slot of new Set(input.castSlots ?? [])) {
+    if (castSkill(state, slot, events)) return events;
+  }
   let remaining = Math.min(deltaMs, C.maxFrameDeltaMs);
   while (remaining > 0 && state.phase === 'running') {
     const dt = Math.min(remaining, C.maxStepMs);
@@ -125,6 +132,13 @@ export function getSquadHudSnapshot(state: SquadState): SquadHudSnapshot {
     section: state.section,
     upgrades: { ...state.upgrades },
     boss: boss ? { kind: boss.kind, hp: Math.max(0, Math.ceil(boss.hp)), maxHp: boss.maxHp } : null,
+    skills: state.heroes.map((hero, slot) => {
+      const skill = getSquadSkill(hero.characterId);
+      return {
+        slot: slot as SquadHeroSlot, characterId: hero.characterId, skillId: skill.id,
+        readyInMs: Math.ceil(hero.skillReadyInMs), cooldownMs: skill.cooldownMs,
+      };
+    }),
   };
 }
 
@@ -191,9 +205,14 @@ function fireVolley(state: SquadState, radius: number, events: SquadEvent[]): vo
   events.push({ type: 'volley', count });
 }
 
+/** Mary's encore halves every fire interval while it lasts. */
+function rapidFactor(state: SquadState): number {
+  return state.buffs.rapidMs > 0 ? 0.5 : 1;
+}
+
 /** Each hero fires one straight shot on its own cooldown; hero shots raise no volley event. */
 function fireHeroes(state: SquadState, dtMs: number): void {
-  const fireRate = 1 + C.fireRateBonusPerLevel * state.upgrades.fireRate;
+  const fireRate = (1 + C.fireRateBonusPerLevel * state.upgrades.fireRate) / rapidFactor(state);
   const damageBonus = 1 + C.damageBonusPerLevel * state.upgrades.damage;
   state.heroes.forEach((hero, index) => {
     hero.fireCooldownMs -= dtMs;
@@ -228,8 +247,76 @@ function defeatBoss(state: SquadState, boss: SquadBoss, byContact: boolean, even
   return true;
 }
 
+type DamageSource = 'shot' | 'skill';
+
+function damageEnemy(state: SquadState, enemy: SquadEnemy, amount: number, source: DamageSource, events: SquadEvent[]): void {
+  enemy.hp -= amount;
+  if (source === 'skill') events.push({ type: 'damage', targetId: enemy.id, kind: 'enemy', amount, x: enemy.x, z: enemy.z, source });
+  if (enemy.hp > 0) return;
+  enemy.alive = false;
+  state.enemiesDefeated += 1;
+  events.push({ type: 'enemy-defeated', enemyId: enemy.id });
+}
+
+function damageCrate(state: SquadState, crate: SquadCrate, amount: number, source: DamageSource, events: SquadEvent[]): void {
+  const dealt = amount * state.passive.crateDamageMultiplier;
+  crate.hp -= dealt;
+  events.push({ type: 'damage', targetId: crate.id, kind: 'crate', amount: dealt, x: crate.x, z: crate.z, source });
+  if (crate.hp > 0) return;
+  crate.broken = true;
+  let bonusUnits = 0;
+  if (state.upgrades[crate.reward] < C.maxUpgradeLevel) state.upgrades[crate.reward] += 1;
+  else {
+    bonusUnits = C.maxedUpgradeUnitBonus;
+    state.units = Math.min(C.unitCap, state.units + bonusUnits);
+  }
+  events.push({ type: 'crate-broken', crateId: crate.id, reward: crate.reward, level: state.upgrades[crate.reward], bonusUnits });
+}
+
+/** Returns true when this hit fells the final boss and wins the run. */
+function damageBoss(state: SquadState, boss: SquadBoss, amount: number, source: DamageSource, events: SquadEvent[]): boolean {
+  const dealt = amount * state.passive.bossDamageMultiplier;
+  boss.hp -= dealt;
+  events.push({ type: 'damage', targetId: boss.id, kind: 'boss', amount: dealt, x: 0, z: boss.z, source });
+  return boss.hp <= 0 && defeatBoss(state, boss, false, events);
+}
+
+/** Casts a ready hero skill. Returns true when the skill fells the final boss and wins the run. */
+function castSkill(state: SquadState, slot: SquadHeroSlot, events: SquadEvent[]): boolean {
+  const hero = state.heroes[slot];
+  if (!hero || hero.skillReadyInMs > 0) return false;
+  const skill = getSquadSkill(hero.characterId);
+  hero.skillReadyInMs = skill.cooldownMs;
+  events.push({ type: 'skill-cast', slot, characterId: hero.characterId, skillId: skill.id });
+  if (skill.kind === 'shield') {
+    state.buffs.shieldMs = skill.durationMs;
+    return false;
+  }
+  if (skill.kind === 'rapid') {
+    state.buffs.rapidMs = skill.durationMs;
+    return false;
+  }
+
+  const power = skill.power * skillLevelMultiplier(hero.level);
+  const inRange = (z: number) => z - state.z > 0 && z - state.z <= skill.rangeM;
+  const inLane = (x: number) => Math.abs(x - state.x) <= skill.halfWidthM;
+  for (const enemy of state.enemies) {
+    if (!enemy.alive || !inRange(enemy.z) || !inLane(enemy.x)) continue;
+    damageEnemy(state, enemy, power, 'skill', events);
+    if (enemy.alive && skill.kind === 'shockwave') enemy.z += skill.pushBackM;
+  }
+  for (const crate of state.crates) {
+    if (!crate.broken && !crate.passed && inRange(crate.z) && inLane(crate.x)) damageCrate(state, crate, power, 'skill', events);
+  }
+  for (const boss of state.bosses) {
+    if (boss.defeated || boss.settled || !inRange(boss.z)) continue;
+    if (damageBoss(state, boss, power * skill.bossMultiplier, 'skill', events)) return true;
+  }
+  return false;
+}
+
 /** Moves projectiles and applies at most one hit each. Returns true when the final boss falls. */
-function moveProjectiles(state: SquadState, dtS: number, passive: SquadCombinedPassive, events: SquadEvent[]): boolean {
+function moveProjectiles(state: SquadState, dtS: number, events: SquadEvent[]): boolean {
   for (const projectile of state.projectiles) {
     if (!projectile.alive) continue;
     const previousZ = projectile.z;
@@ -278,38 +365,19 @@ function moveProjectiles(state: SquadState, dtS: number, passive: SquadCombinedP
     projectile.alive = false;
 
     if (hit.kind === 'enemy') {
-      const enemy = hit.target;
-      enemy.hp -= projectile.damage;
-      if (enemy.hp <= 0) {
-        enemy.alive = false;
-        state.enemiesDefeated += 1;
-        events.push({ type: 'enemy-defeated', enemyId: enemy.id });
-      }
+      damageEnemy(state, hit.target, projectile.damage, 'shot', events);
     } else if (hit.kind === 'crate') {
-      const crate = hit.target;
-      crate.hp -= projectile.damage * passive.crateDamageMultiplier;
-      if (crate.hp <= 0) {
-        crate.broken = true;
-        let bonusUnits = 0;
-        if (state.upgrades[crate.reward] < C.maxUpgradeLevel) state.upgrades[crate.reward] += 1;
-        else {
-          bonusUnits = C.maxedUpgradeUnitBonus;
-          state.units = Math.min(C.unitCap, state.units + bonusUnits);
-        }
-        events.push({ type: 'crate-broken', crateId: crate.id, reward: crate.reward, level: state.upgrades[crate.reward], bonusUnits });
-      }
+      damageCrate(state, hit.target, projectile.damage, 'shot', events);
     } else if (hit.kind === 'gate') {
       const gate = hit.target;
       const face = gate[side];
       if (face.kind === 'add' && gate.lastHitVolley[side] !== projectile.volleyId) {
-        face.value += C.gateIncrementPerHit + passive.gateIncrementBonus;
+        face.value += C.gateIncrementPerHit + state.passive.gateIncrementBonus;
         gate.lastHitVolley[side] = projectile.volleyId;
         events.push({ type: 'gate-hit', gateId: gate.id, side, value: face.value });
       }
-    } else {
-      const boss = hit.target;
-      boss.hp -= projectile.damage * passive.bossDamageMultiplier;
-      if (boss.hp <= 0 && defeatBoss(state, boss, false, events)) return true;
+    } else if (damageBoss(state, hit.target, projectile.damage, 'shot', events)) {
+      return true;
     }
   }
   return false;
@@ -319,6 +387,9 @@ function stepSquad(state: SquadState, dtMs: number, input: SquadInput, events: S
   const dtS = dtMs / 1000;
   const passive = state.passive;
   state.elapsedMs += dtMs;
+  for (const hero of state.heroes) hero.skillReadyInMs = Math.max(0, hero.skillReadyInMs - dtMs);
+  state.buffs.shieldMs = Math.max(0, state.buffs.shieldMs - dtMs);
+  state.buffs.rapidMs = Math.max(0, state.buffs.rapidMs - dtMs);
 
   if (input.targetX !== null) {
     state.x = moveToward(state.x, clamp(input.targetX, -C.squadXLimitM, C.squadXLimitM), C.pointerLateralSpeedMps * dtS);
@@ -345,7 +416,8 @@ function stepSquad(state: SquadState, dtMs: number, input: SquadInput, events: S
     if (enemy.z - state.z <= C.contactDistanceM && Math.abs(enemy.x - state.x) <= radius + C.contactLateralPaddingM) {
       enemy.alive = false;
       state.contactCount += 1;
-      const guarded = passive.contactGuardEvery > 0 && state.contactCount % passive.contactGuardEvery === 0;
+      const guarded = state.buffs.shieldMs > 0
+        || (passive.contactGuardEvery > 0 && state.contactCount % passive.contactGuardEvery === 0);
       if (!guarded) state.units = Math.max(0, state.units - 1);
       events.push({ type: 'units-lost', count: guarded ? 0 : 1, cause: 'enemy', guarded });
     } else if (enemy.z < state.z - C.enemyPassBehindM) {
@@ -359,11 +431,11 @@ function stepSquad(state: SquadState, dtMs: number, input: SquadInput, events: S
     state.fireCooldownMs = Math.max(0, state.fireCooldownMs);
   } else if (state.fireCooldownMs <= 0) {
     fireVolley(state, radius, events);
-    state.fireCooldownMs += C.baseFireIntervalMs / (1 + C.fireRateBonusPerLevel * state.upgrades.fireRate);
+    state.fireCooldownMs += (C.baseFireIntervalMs * rapidFactor(state)) / (1 + C.fireRateBonusPerLevel * state.upgrades.fireRate);
   }
   fireHeroes(state, dtMs);
 
-  if (moveProjectiles(state, dtS, passive, events)) return;
+  if (moveProjectiles(state, dtS, events)) return;
   state.projectiles = state.projectiles.filter((projectile) => projectile.alive);
   state.enemies = state.enemies.filter((enemy) => enemy.alive);
 

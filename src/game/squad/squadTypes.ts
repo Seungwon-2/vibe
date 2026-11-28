@@ -1,6 +1,7 @@
 import type { CharacterId } from '../characters/characterTypes';
 import type { RunnerBiomeId } from '../runner/runnerTypes';
 import type { SquadCombinedPassive } from './squadPassives';
+import type { SquadSkillId } from './squadSkills';
 
 export type SquadPhase = 'ready' | 'running' | 'paused' | 'victory' | 'defeat';
 export type SquadSectionIndex = 1 | 2 | 3;
@@ -13,7 +14,7 @@ export type SquadRunSetup = Readonly<{
   heroes: readonly [SquadHeroLoadout, SquadHeroLoadout, SquadHeroLoadout];
   stageNumber: number; // integer 1..10
 }>;
-export type SquadHeroState = { characterId: CharacterId; level: number; fireCooldownMs: number };
+export type SquadHeroState = { characterId: CharacterId; level: number; fireCooldownMs: number; skillReadyInMs: number };
 
 export type SquadGateSide =
   | { kind: 'add'; value: number } // value may be negative; shooting raises it
@@ -72,9 +73,10 @@ export type SquadState = {
   bosses: SquadBoss[];
   projectiles: SquadProjectile[];
   pendingWaves: SquadPendingWave[]; // sorted by z, removed when spawned
+  buffs: { shieldMs: number; rapidMs: number }; // time left on Hiyori's ward and Mary's encore
 };
 
-export type SquadInput = Readonly<{ axis: -1 | 0 | 1; targetX: number | null }>;
+export type SquadInput = Readonly<{ axis: -1 | 0 | 1; targetX: number | null; castSlots?: readonly SquadHeroSlot[] }>;
 
 export type SquadEvent =
   | { type: 'volley'; count: number }
@@ -85,12 +87,16 @@ export type SquadEvent =
   | { type: 'crate-broken'; crateId: string; reward: SquadUpgradeKind; level: number; bonusUnits: number }
   | { type: 'boss-defeated'; bossId: string; kind: 'mid' | 'final'; byContact: boolean }
   | { type: 'section-changed'; section: SquadSectionIndex }
-  | { type: 'finished'; outcome: 'victory' | 'defeat' };
+  | { type: 'finished'; outcome: 'victory' | 'defeat' }
+  | { type: 'skill-cast'; slot: SquadHeroSlot; characterId: CharacterId; skillId: SquadSkillId }
+  // Shots on ordinary enemies raise no damage event; bosses, crates and every skill hit do.
+  | { type: 'damage'; targetId: string; kind: 'enemy' | 'crate' | 'boss'; amount: number; x: number; z: number; source: 'shot' | 'skill' };
 
 export type SquadHudSnapshot = Readonly<{
   phase: SquadPhase; units: number; elapsedMs: number; section: SquadSectionIndex;
   upgrades: Readonly<SquadUpgradeLevels>;
   boss: Readonly<{ kind: 'mid' | 'final'; hp: number; maxHp: number }> | null;
+  skills: readonly Readonly<{ slot: SquadHeroSlot; characterId: CharacterId; skillId: SquadSkillId; readyInMs: number; cooldownMs: number }>[];
 }>;
 
 export type SquadResult = Readonly<{

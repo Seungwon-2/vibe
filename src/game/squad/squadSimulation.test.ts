@@ -5,7 +5,10 @@ import { SQUAD_COURSE } from './squadCourse';
 import {
   advanceSquad, createSquadResult, createSquadState, getSquadHudSnapshot, setSquadPaused, startSquadRun,
 } from './squadSimulation';
-import type { SquadCourse, SquadEvent, SquadGateSide, SquadInput, SquadRunSetup, SquadState } from './squadTypes';
+import { getSquadSkill } from './squadSkills';
+import type {
+  SquadCourse, SquadEvent, SquadGateSide, SquadHeroSlot, SquadInput, SquadRunSetup, SquadState,
+} from './squadTypes';
 
 const STEP = 1000 / 60;
 const idle: SquadInput = { axis: 0, targetX: null };
@@ -48,6 +51,12 @@ function holdFire(state: SquadState, heroesToo = true): void {
   if (heroesToo) state.heroes.forEach((hero) => { hero.fireCooldownMs = Infinity; });
 }
 
+const castInput = (slot: SquadHeroSlot): SquadInput => ({ axis: 0, targetX: null, castSlots: [slot] });
+
+function placeEnemy(state: SquadState, id: string, x: number, dz: number, hp: number): void {
+  state.enemies.push({ id, x, z: state.z + dz, hp, maxHp: hp, characterId: state.enemyRoster[0], alive: true });
+}
+
 function runFor(state: SquadState, ms: number, input: SquadInput | ((state: SquadState) => SquadInput) = idle): SquadEvent[] {
   const events: SquadEvent[] = [];
   for (let elapsed = 0; elapsed < ms - 1e-6 && state.phase === 'running'; elapsed += STEP) {
@@ -75,6 +84,11 @@ function greedyBot(state: SquadState): SquadInput {
   return { axis: 0, targetX: crate ? crate.x : 0 };
 }
 
+/** The greedy bot also casts every skill as soon as it is ready; casting a charging skill does nothing. */
+function greedySkillBot(state: SquadState): SquadInput {
+  return { ...greedyBot(state), castSlots: [0, 1, 2] };
+}
+
 function worstBot(state: SquadState): SquadInput {
   const gate = state.gates.find((candidate) => !candidate.passed && candidate.z - state.z <= 50);
   if (!gate) return { axis: 0, targetX: 0 };
@@ -94,7 +108,10 @@ describe('squad state', () => {
     expect(state.units).toBe(5);
     expect(state.phase).toBe('ready');
     expect(state.stageNumber).toBe(10);
-    expect(state.heroes).toEqual(TRIO.map((characterId) => ({ characterId, level: 1, fireCooldownMs: 0 })));
+    expect(state.heroes).toEqual(TRIO.map((characterId) => ({
+      characterId, level: 1, fireCooldownMs: 0, skillReadyInMs: getSquadSkill(characterId).cooldownMs / 2,
+    })));
+    expect(state.buffs).toEqual({ shieldMs: 0, rapidMs: 0 });
     expect(state.enemyRoster).toEqual([RIN, MARY]);
   });
 
@@ -349,15 +366,148 @@ describe('squad combat', () => {
   });
 
   it('produces identical results for identical input', { timeout: 60_000 }, () => {
-    const first = createSquadResult(playFullCourse([RIN, HIYORI, MARY], greedyBot), FIXED_DATE);
-    const second = createSquadResult(playFullCourse([RIN, HIYORI, MARY], greedyBot), FIXED_DATE);
+    const first = createSquadResult(playFullCourse([RIN, HIYORI, MARY], greedySkillBot), FIXED_DATE);
+    const second = createSquadResult(playFullCourse([RIN, HIYORI, MARY], greedySkillBot), FIXED_DATE);
     expect(second).toEqual(first);
+  });
+});
+
+describe('squad skills', () => {
+  it('starts half charged and casts only once the cooldown has run out', () => {
+    const state = started([RIN, HIYORI, MARY], course({}));
+    expect(state.heroes[0].skillReadyInMs).toBe(10_000);
+    expect(ofType(advanceSquad(state, STEP, castInput(0)), 'skill-cast')).toHaveLength(0);
+    runFor(state, 10_000);
+    expect(ofType(advanceSquad(state, STEP, castInput(0)), 'skill-cast')).toEqual([
+      { type: 'skill-cast', slot: 0, characterId: RIN, skillId: 'rin-cloud-storm' },
+    ]);
+    expect(state.heroes[0].skillReadyInMs).toBeCloseTo(20_000 - STEP, 5);
+    expect(ofType(advanceSquad(state, STEP, castInput(0)), 'skill-cast')).toHaveLength(0);
+  });
+
+  it('ignores casts before the run starts and while paused', () => {
+    const ready = createSquadState(setup(TRIO), course({}));
+    ready.heroes[0].skillReadyInMs = 0;
+    expect(advanceSquad(ready, STEP, castInput(0))).toEqual([]);
+    expect(ready.heroes[0].skillReadyInMs).toBe(0);
+
+    const paused = started(TRIO, course({}));
+    paused.heroes[0].skillReadyInMs = 0;
+    setSquadPaused(paused, true);
+    expect(advanceSquad(paused, STEP, castInput(0))).toEqual([]);
+    setSquadPaused(paused, false);
+    expect(ofType(advanceSquad(paused, STEP, castInput(0)), 'skill-cast')).toHaveLength(1);
+  });
+
+  it("hits every enemy in Rin's wide area ahead and nothing beyond its range", () => {
+    const state = started([RIN, HIYORI, MARY], course({}));
+    holdFire(state);
+    state.heroes[0].skillReadyInMs = 0;
+    placeEnemy(state, 'near', 0, 10, 30);
+    placeEnemy(state, 'far', 0, 40, 30);
+    const events = advanceSquad(state, STEP, castInput(0));
+    expect(ofType(events, 'damage')).toEqual([
+      { type: 'damage', targetId: 'near', kind: 'enemy', amount: 40, x: 0, z: 10, source: 'skill' },
+    ]);
+    expect(ofType(events, 'enemy-defeated')).toEqual([{ type: 'enemy-defeated', enemyId: 'near' }]);
+    expect(state.enemies.map(({ id, hp }) => [id, hp])).toEqual([['far', 30]]);
+  });
+
+  it("pierces a narrow line with Toa's skill all the way to 40m", () => {
+    const state = started(TRIO, course({}));
+    holdFire(state);
+    state.heroes[0].skillReadyInMs = 0;
+    placeEnemy(state, 'centre', 0.5, 10, 100);
+    placeEnemy(state, 'wide', 2, 10, 100);
+    placeEnemy(state, 'deep', 0, 35, 100);
+    const hit = ofType(advanceSquad(state, STEP, castInput(0)), 'damage').map(({ targetId }) => targetId);
+    expect(hit).toEqual(['centre', 'deep']);
+    expect(state.enemies.find(({ id }) => id === 'wide')?.hp).toBe(100);
+  });
+
+  it("pushes enemies that survive Rang's shockwave back by 8m", () => {
+    const state = started([RANG, TOA, HIYORI], course({}));
+    holdFire(state);
+    state.heroes[0].skillReadyInMs = 0;
+    placeEnemy(state, 'close', 0, 10, 100);
+    placeEnemy(state, 'outside', 0, 20, 100);
+    advanceSquad(state, STEP, castInput(0));
+    const z = (id: string) => state.enemies.find((enemy) => enemy.id === id)!.z - state.z;
+    const stepMove = (10 + 2) * (STEP / 1000); // squad forward plus enemy approach during the step
+    expect(z('close')).toBeCloseTo(18 - stepMove, 5);
+    expect(z('outside')).toBeCloseTo(20 - stepMove, 5);
+    expect(state.enemies.find(({ id }) => id === 'close')?.hp).toBe(70);
+  });
+
+  it("guards every contact during Hiyori's five-second ward and lets it expire", () => {
+    const waves = [3, 13, 23, 33, 80].map((z) => ({ z, x: 0, count: 1, hp: 999 }));
+    const state = started([HIYORI, TOA, RANG], course({ waves }));
+    state.heroes[0].skillReadyInMs = 0;
+    const events = advanceSquad(state, STEP, castInput(0));
+    events.push(...runFor(state, 8000));
+    expect(ofType(events, 'units-lost').map(({ guarded }) => guarded)).toEqual([true, true, true, true, false]);
+    expect(state.units).toBe(4);
+    expect(state.buffs.shieldMs).toBe(0);
+  });
+
+  it("doubles the fire rate during Mary's encore", () => {
+    const volleys = (cast: boolean) => {
+      const state = started([MARY, TOA, RANG], course({ crates: [{ z: 25, x: 0, hp: 1_000_000, reward: 'damage' }] }));
+      state.heroes[0].skillReadyInMs = 0;
+      const events = cast ? advanceSquad(state, STEP, castInput(0)) : advanceSquad(state, STEP, idle);
+      events.push(...runFor(state, 2000 - STEP));
+      return ofType(events, 'volley').length;
+    };
+    const normal = volleys(false);
+    expect(normal).toBeGreaterThan(4);
+    expect(Math.abs(volleys(true) - 2 * normal)).toBeLessThanOrEqual(1);
+  });
+
+  it('deals skill power x level x boss multiplier x passive to a boss', () => {
+    const state = started([RIN, RANG, HIYORI], course({ bosses: [{ z: 20, kind: 'mid', hp: 10_000, characterIndex: 0 }] }), 3);
+    holdFire(state);
+    state.heroes[0].skillReadyInMs = 0;
+    const [damage] = ofType(advanceSquad(state, STEP, castInput(0)), 'damage');
+    expect(damage).toMatchObject({ targetId: 'boss-20', kind: 'boss', x: 0, z: 20, source: 'skill' });
+    expect(damage.amount).toBeCloseTo(40 * 1.16 * 5 * 1.1, 6);
+    expect(state.bosses[0].hp).toBeCloseTo(10_000 - damage.amount, 6);
+  });
+
+  it('wins at once when a skill fells the final boss', () => {
+    const state = started([RIN, HIYORI, MARY], course({ bosses: [{ z: 20, kind: 'final', hp: 100, characterIndex: 2 }] }));
+    state.heroes[0].skillReadyInMs = 0;
+    const events = advanceSquad(state, STEP, castInput(0));
+    expect(ofType(events, 'finished')).toEqual([{ type: 'finished', outcome: 'victory' }]);
+    expect(state.z).toBe(0);
+  });
+
+  it('reports shot damage on crates and bosses but not on ordinary enemies', () => {
+    const targets = started(TRIO, course({
+      crates: [{ z: 10, x: 0, hp: 30, reward: 'damage' }], bosses: [{ z: 25, kind: 'mid', hp: 10_000, characterIndex: 0 }],
+    }));
+    const kinds = new Set(ofType(runFor(targets, 1500), 'damage').map(({ kind, source }) => `${kind}:${source}`));
+    expect(kinds).toEqual(new Set(['crate:shot', 'boss:shot']));
+
+    const crowd = started(TRIO, course({ waves: [{ z: 20, x: 0, count: 6, hp: 999 }] }));
+    const events = runFor(crowd, 1000);
+    expect(ofType(events, 'volley').length).toBeGreaterThan(0);
+    expect(ofType(events, 'damage')).toHaveLength(0);
+  });
+
+  it('exposes three skill cards on the HUD in slot order with whole-millisecond timers', () => {
+    const state = started([RIN, HIYORI, MARY], course({}));
+    advanceSquad(state, STEP, idle);
+    const { skills } = getSquadHudSnapshot(state);
+    expect(skills.map(({ slot, characterId, skillId, cooldownMs }) => [slot, characterId, skillId, cooldownMs])).toEqual([
+      [0, RIN, 'rin-cloud-storm', 20_000], [1, HIYORI, 'hiyori-blossom-ward', 25_000], [2, MARY, 'mary-encore', 22_000],
+    ]);
+    expect(skills.map(({ readyInMs }) => readyInMs)).toEqual([9984, 12_484, 10_984]);
   });
 });
 
 describe('squad balance', () => {
   it('lets a greedy player clear the course in about three minutes', { timeout: 60_000 }, () => {
-    const state = playFullCourse([RIN, HIYORI, MARY], greedyBot);
+    const state = playFullCourse([RIN, HIYORI, MARY], greedySkillBot);
     expect(state.phase).toBe('victory');
     expect(state.units).toBeGreaterThan(0);
     expect(state.elapsedMs).toBeGreaterThanOrEqual(175_000);
@@ -369,6 +519,6 @@ describe('squad balance', () => {
   });
 
   it.each(CHARACTERS.map(({ id }) => id))('lets a greedy squad led by %s clear the course', { timeout: 60_000 }, (lead) => {
-    expect(playFullCourse(bridgeTrio(lead), greedyBot).phase).toBe('victory');
+    expect(playFullCourse(bridgeTrio(lead), greedySkillBot).phase).toBe('victory');
   });
 });

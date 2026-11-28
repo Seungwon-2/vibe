@@ -23,6 +23,7 @@ const RUNNING_HUD: SquadHudSnapshot = {
   phase: 'running', units: 23, elapsedMs: 65_000, section: 2,
   upgrades: { fireRate: 1, damage: 0, multishot: 2 },
   boss: { kind: 'final', hp: 1200, maxHp: 2500 },
+  skills: [],
 };
 const SETUP: SquadRunSetup = {
   heroes: [
