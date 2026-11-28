@@ -111,6 +111,23 @@ describe('MainMenu audio actions', () => {
     expect(onRankings).toHaveBeenCalledOnce();
   });
 
+  it('puts the bonus game right after the start button and hides it until sign-in', () => {
+    const onBonusGame = vi.fn();
+    const { container, rerender } = render(<MainMenu onStart={vi.fn()} onBonusGame={onBonusGame} onRankings={vi.fn()} topRun={null}
+      topRunLoading={false} topRunError={null} showControlsHelp={false} audioPreferences={{ ...DEFAULT_AUDIO_PREFERENCES }}
+      onAudioPreferencesChange={vi.fn()} onUnlockAudio={vi.fn()} />);
+    const buttons = container.querySelectorAll('.main-menu-actions > button');
+    expect(buttons[0]).toHaveClass('home-start');
+    expect(buttons[1]).toHaveTextContent('남궁 - 보너스 게임');
+    fireEvent.click(screen.getByRole('button', { name: '남궁 - 보너스 게임' }));
+    expect(onBonusGame).toHaveBeenCalledOnce();
+
+    rerender(<MainMenu onStart={vi.fn()} onBonusGame={onBonusGame} onRankings={vi.fn()} topRun={null} topRunLoading={false}
+      topRunError={null} showControlsHelp={false} audioPreferences={{ ...DEFAULT_AUDIO_PREFERENCES }}
+      onAudioPreferencesChange={vi.fn()} onUnlockAudio={vi.fn()} authMode="cloud" authStatus="signed-out" onSignIn={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: '남궁 - 보너스 게임' })).not.toBeInTheDocument();
+  });
+
   it('renders the Stella Runner title scene without prototype download links or footer copy', () => {
     const { container } = render(<MainMenu onStart={vi.fn()} onRankings={vi.fn()} topRun={null} topRunLoading={false}
       topRunError={null} showControlsHelp={false} audioPreferences={{ ...DEFAULT_AUDIO_PREFERENCES }}

@@ -386,4 +386,13 @@ describe('Clone March flow', () => {
     fireEvent.click(document.querySelector('.mode-option--endless')!);
     expect(screen.getByRole('heading', { name: '누구와 달려볼까요?' })).toBeInTheDocument();
   });
+
+  it('opens the bonus game from the title screen and returns home from its stage select', () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: '남궁 - 보너스 게임' }));
+    expect(screen.getByRole('heading', { name: '어느 스테이지로 출발할까요?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '← 홈으로' }));
+    expect(screen.getByRole('button', { name: '남궁 - 보너스 게임' })).toBeInTheDocument();
+    expect(document.querySelector('.home-start')).toBeInTheDocument();
+  });
 });

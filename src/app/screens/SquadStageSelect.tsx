@@ -8,9 +8,13 @@ export type SquadStageSelectProps = {
   onSelect(stageNumber: number): void;
   onNext(): void;
   onBack(): void;
+  /** Names where the back button goes: the title screen or the mode select. */
+  backLabel?: string;
 };
 
-export function SquadStageSelect({ progress, selectedStage, onSelect, onNext, onBack }: SquadStageSelectProps): React.JSX.Element {
+export function SquadStageSelect({
+  progress, selectedStage, onSelect, onNext, onBack, backLabel = '← 모드 선택으로',
+}: SquadStageSelectProps): React.JSX.Element {
   const stages = Array.from({ length: SQUAD_STAGE_COUNT }, (_, index) => getSquadStage(index + 1));
   return (
     <main className="progression-screen">
@@ -38,7 +42,7 @@ export function SquadStageSelect({ progress, selectedStage, onSelect, onNext, on
           })}
         </div>
         <div className="stage-select-footer">
-          <button className="progression-secondary" type="button" onClick={onBack}>← 모드 선택으로</button>
+          <button className="progression-secondary" type="button" onClick={onBack}>{backLabel}</button>
           <button className="progression-primary" type="button" disabled={selectedStage > progress.unlockedStage} onClick={onNext}>
             편성하기 →
           </button>

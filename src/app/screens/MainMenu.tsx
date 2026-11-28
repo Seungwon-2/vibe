@@ -9,6 +9,8 @@ import './MainMenuAccount.css';
 
 export type MainMenuProps = {
   onStart(): void;
+  /** Opens the Clone March bonus game straight from the title screen. */
+  onBonusGame?(): void;
   onRankings(): void;
   onHistory?(): void;
   onAchievements?(): void;
@@ -33,7 +35,7 @@ export type MainMenuProps = {
   onRequestApiConsent?(): void;
 };
 
-export function MainMenu({ onStart, onRankings, onHistory, onAchievements, onShop, topRun, topRunLoading, topRunError,
+export function MainMenu({ onStart, onBonusGame, onRankings, onHistory, onAchievements, onShop, topRun, topRunLoading, topRunError,
   showControlsHelp, audioPreferences, onAudioPreferencesChange, onUnlockAudio, authMode = 'local', recordSource = 'local',
   authStatus = 'signed-in', authError = null, accountName = null, accountUsername = null,
   apiConsentStatus = 'unavailable', apiConsentError = null, onSignIn, onSignOut, onRequestApiConsent }: MainMenuProps): React.JSX.Element {
@@ -101,6 +103,10 @@ export function MainMenu({ onStart, onRankings, onHistory, onAchievements, onSho
               disabled={cloudNeedsSignIn || configurationFailed} hidden={cloudNeedsSignIn || configurationFailed}>
               달리기 시작
             </button>
+            {onBonusGame && <button className="main-menu-bonus" type="button" onClick={onBonusGame}
+              disabled={cloudNeedsSignIn || configurationFailed} hidden={cloudNeedsSignIn || configurationFailed}>
+              남궁 - 보너스 게임
+            </button>}
             <button className="main-menu-secondary main-menu-rankings" type="button" onClick={onRankings}
               disabled={cloudNeedsSignIn || configurationFailed} hidden={cloudNeedsSignIn || configurationFailed}>
               {cloudRecords ? '유저 랭킹' : '이 브라우저 기록 보기'}

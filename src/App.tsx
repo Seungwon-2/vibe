@@ -105,6 +105,7 @@ function App(): React.JSX.Element {
   const [selectedStageId, setSelectedStageId] = useState<StoryStageId>('dawn-city');
   const [squadProgress, setSquadProgress] = useState(() => browserSquadProgressStore.load());
   const [squadStage, setSquadStage] = useState(1);
+  const [squadEntry, setSquadEntry] = useState<'menu' | 'mode-select'>('mode-select');
   const [squadSetup, setSquadSetup] = useState<SquadRunSetup | null>(null);
   const [squadRunId, setSquadRunId] = useState(0);
   const squadFinishedRunId = useRef<number | null>(null);
@@ -455,6 +456,15 @@ function App(): React.JSX.Element {
     setScreen('squad-run');
   }
 
+  /** Clone March opens on its stage select, from the title's bonus button or the mode select card. */
+  function openSquadStages(entry: 'menu' | 'mode-select'): void {
+    const progress = browserSquadProgressStore.load();
+    setSquadProgress(progress);
+    setSquadStage(progress.unlockedStage);
+    setSquadEntry(entry);
+    setScreen('squad-stage');
+  }
+
   const localSignInPreview = import.meta.env.DEV
     && new URLSearchParams(window.location.search).get('preview') === 'sign-in';
 
@@ -462,6 +472,10 @@ function App(): React.JSX.Element {
     browserRunnerAudio.unlock();
     browserRunnerMusic.unlock();
     setScreen('mode-select');
+  }} onBonusGame={() => {
+    browserRunnerAudio.unlock();
+    browserRunnerMusic.unlock();
+    openSquadStages('menu');
   }} onRankings={openRankings} onHistory={openPersonalHistory}
     onAchievements={() => openAchievements('menu')} onShop={() => openShop('menu')}
     topRun={overallBest} topRunLoading={bestLoading} topRunError={bestError}
@@ -513,10 +527,7 @@ function App(): React.JSX.Element {
   if (screen === 'mode-select') {
     return <ModeSelect onSelect={(mode: ModeSelectChoice) => {
       if (mode === 'squad') {
-        const progress = browserSquadProgressStore.load();
-        setSquadProgress(progress);
-        setSquadStage(progress.unlockedStage);
-        setScreen('squad-stage');
+        openSquadStages('mode-select');
         return;
       }
       setSelectedMode(mode);
@@ -605,7 +616,8 @@ function App(): React.JSX.Element {
 
   if (screen === 'squad-stage') {
     return <SquadStageSelect progress={squadProgress} selectedStage={squadStage} onSelect={setSquadStage}
-      onNext={() => setScreen('squad-formation')} onBack={() => setScreen('mode-select')} />;
+      onNext={() => setScreen('squad-formation')} onBack={() => setScreen(squadEntry)}
+      backLabel={squadEntry === 'menu' ? '← 홈으로' : '← 모드 선택으로'} />;
   }
 
   if (screen === 'squad-formation') {
