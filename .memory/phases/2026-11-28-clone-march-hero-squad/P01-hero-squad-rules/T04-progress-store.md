@@ -1,6 +1,6 @@
 # Task: T04 Progress Store
 
-## Status: pending
+## Status: done
 
 ## Goal
 분신 대행진 전용 진행 저장소 `SquadProgressStore`를 만든다.
@@ -144,6 +144,14 @@ Task: T04-progress-store
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료 (2026-11-28)
+- [x] 검증 통과
+  - economy 4개, store 17개(손상 데이터 5종 `it.each` 포함) 테스트 통과
+  - `npm test`: 76 files, 510 tests 통과. typecheck, lint 성공.
+- 청사진과 다르게 한 점:
+  - `SQUAD_ECONOMY.maxHeroLevel`은 숫자를 따로 적지 않고 `SQUAD_CONFIG.heroMaxLevel`(10)을 참조한다. 최대 레벨 기준을 하나로 두기 위해서다.
+  - `isActiveCharacter`·`isIsoTimestamp`는 `SquadRecordStore`에서 import하지 않고 복사했다. 그 파일은 P02-T03에서 삭제된다.
+  - `levelUp`에 알 수 없는 캐릭터 id가 오면 `TypeError`를 낸다(청사진에 없던 방어).
+  - 손상 데이터 테스트에 "중복 편성"과 "스테이지 11 해금"을 더했다.
+- 저장 형식(예): `{"version":1,"coins":100,"heroes":{"player-default":{"level":1,"shards":5},…},"unlockedStage":2,"clearedStages":[1],"stageBest":{"1":{…}},"lastFormation":[…],"settledRunKeys":["1:2026-…Z"]}`
+- commit: see this task's commit in Git history
