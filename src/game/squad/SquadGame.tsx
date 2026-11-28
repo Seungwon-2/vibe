@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import Phaser from 'phaser';
-import type { CharacterId } from '../characters/characterTypes';
 import { createSquadGameConfig } from './createSquadGameConfig';
 import type { SquadInputBridge } from './SquadInput';
 import { SquadScene } from './SquadScene';
-import type { SquadEvent, SquadHudSnapshot, SquadResult } from './squadTypes';
+import type { SquadEvent, SquadHudSnapshot, SquadResult, SquadRunSetup } from './squadTypes';
 
 export type SquadGameProps = {
-  characterId: CharacterId;
+  setup: SquadRunSetup;
   inputBridge: SquadInputBridge;
   paused: boolean;
   onHud(snapshot: SquadHudSnapshot): void;
@@ -22,23 +21,27 @@ function getScene(game: Phaser.Game | null): SquadScene | null {
   return scene instanceof SquadScene ? scene : null;
 }
 
-export function SquadGame({ characterId, inputBridge, paused, onHud, onEvent, onCountdown, onFinished }: SquadGameProps): React.JSX.Element {
+export function SquadGame({ setup, inputBridge, paused, onHud, onEvent, onCountdown, onFinished }: SquadGameProps): React.JSX.Element {
   const hostRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
   const initialPaused = useRef(paused);
   const callbacksRef = useRef({ onHud, onEvent, onCountdown, onFinished });
+  // A new setup object with the same content must not rebuild the game, so the effect keys on its JSON.
+  const setupKey = JSON.stringify(setup);
+  const setupRef = useRef(setup);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     callbacksRef.current = { onHud, onEvent, onCountdown, onFinished };
-  }, [onHud, onEvent, onCountdown, onFinished]);
+    setupRef.current = setup;
+  }, [onHud, onEvent, onCountdown, onFinished, setup]);
 
   useEffect(() => {
     if (!hostRef.current) return;
     let game: Phaser.Game | null = null;
     try {
-      game = new Phaser.Game(createSquadGameConfig(hostRef.current, characterId, inputBridge, {
+      game = new Phaser.Game(createSquadGameConfig(hostRef.current, setupRef.current, inputBridge, {
         onHud: (snapshot) => callbacksRef.current.onHud(snapshot),
         onEvent: (event) => callbacksRef.current.onEvent(event),
         onCountdown: (value) => callbacksRef.current.onCountdown(value),
@@ -55,7 +58,7 @@ export function SquadGame({ characterId, inputBridge, paused, onHud, onEvent, on
       gameRef.current = null;
       game?.destroy(true);
     };
-  }, [characterId, inputBridge, attempt]);
+  }, [setupKey, inputBridge, attempt]);
 
   useEffect(() => {
     const game = gameRef.current;

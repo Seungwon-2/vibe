@@ -65,9 +65,9 @@ const CRATES: SquadCrateSpec[] = [
 ];
 
 const BOSSES: SquadBossSpec[] = [
-  { z: 600, kind: 'mid', hp: 250, rosterSlot: 0 },
-  { z: 1200, kind: 'mid', hp: 2000, rosterSlot: 1 },
-  { z: 1800, kind: 'final', hp: 8000, rosterSlot: 2 },
+  { z: 600, kind: 'mid', hp: 250, characterIndex: 0 },
+  { z: 1200, kind: 'mid', hp: 2000, characterIndex: 1 },
+  { z: 1800, kind: 'final', hp: 8000, characterIndex: 2 },
 ];
 
 // Three one-minute sections at 10 m/s: mid-bosses at 600m and 1,200m, the final boss at 1,800m.

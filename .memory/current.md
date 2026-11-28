@@ -1,22 +1,24 @@
 # Current Context
 
 ## Active Plan
-[분신 대행진 (Clone March) 모드](./plans/2026-11-27-clone-march-mode.md) — 완료
+[분신 대행진 영웅 부대 업그레이드](./plans/2026-11-28-clone-march-hero-squad.md)
 
 ## Active Phase
-없음(P01·P02·P03 모두 완료)
+[P01 Hero Squad Rules](./phases/2026-11-28-clone-march-hero-squad/P01-hero-squad-rules/phase.md)
 
 ## Active Task
-없음
+[T02 Hero Skills](./phases/2026-11-28-clone-march-hero-squad/P01-hero-squad-rules/T02-hero-skills.md)
 
 ## Status
-- 분신 대행진 계획 10개 Task 완료(2026-11-28): P01 뒷모습 그림, P02 규칙·기록, P03 렌더러·화면·연결·검증.
-- 전체 445 tests, typecheck·lint·build, 에셋 검사 3종, 스크립트 테스트 13개 통과. 브라우저에서 3분 전체 플레이(2:58 클리어, 651명)를 확인했다.
-- 모바일 모드 선택 카드 레이아웃(기존 결함)은 2026-11-28에 고쳤다.
-- 후속 제안(미구현, P03-T04 Progress 참고): Hiyori 패시브 강도, 난간 표현, 음악 실청 확인.
+- 결정 D01~D10은 [결정 파일](./decisions/2026-11-28-clone-march-hero-squad.md)에 있다. 계획은 P01 규칙 4개 Task, P02 화면 4개 Task다(2026-11-28).
+- P01-T01 완료(2026-11-28)
+  - 시뮬레이션은 영웅 3명 `SquadRunSetup` 기반이다. 영웅 탄은 게이트를 통과하고, 패시브 3개를 합성하며, 적 명단은 2명이다.
+  - 앱은 임시 브리지(`bridgeSquadSetup`, 스테이지 10, Lv1)로 기존 흐름을 유지한다.
+  - 씬은 아직 첫 영웅 텍스처 하나로 부대 전체를 그린다(P02-T01에서 교체).
+- 이전 계획 [분신 대행진 (Clone March) 모드](./plans/2026-11-27-clone-march-mode.md)는 완료되었고 GitHub `namgung`(8e394d4)에 push되어 있다. 후속 제안(Hiyori 패시브 강도, 난간 표현, 음악 실청)은 미구현이다.
 - 이 PC는 부하가 높으면 기존 테스트 일부가 기본 5초 제한을 넘겨 실패할 수 있다. `npx vitest run --testTimeout=20000`으로 실제 실패인지 먼저 구분한다.
 - Branch: `namgung`. `project02`에는 커밋·push하지 않는다(push 시 자동 배포). 원격 push는 사용자가 요청할 때만 한다.
 - 이 포인터는 `namgung` 전용이다. `project02`의 이전 포인터는 팀원의 [Runner Feedback Recovery P03-T04](./phases/2026-11-12-runner-feedback-recovery/P03-runtime-and-release-check/T04-feedback-regression-and-release.md)(미완료)이며, `project02`와 합칠 때 이 파일은 충돌할 수 있다.
 
 ## Next Step (IMPORTANT)
-새 작업은 `/grill-me`로 결정을 정리한 뒤 `/memory-plan`으로 계획한다. 후속 제안 중 하나를 진행하려면 사용자 확인을 먼저 받는다.
+T02 청사진을 읽고 `src/game/squad/squadSkills.ts`(스킬 5종 표, `skillLevelMultiplier`)부터 만든 뒤, `squadSimulation.ts`에 쿨다운·`castSlots` 처리·결계/응원 버프·`skill-cast`/`damage` 이벤트를 넣는다.

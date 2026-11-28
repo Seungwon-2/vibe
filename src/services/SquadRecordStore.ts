@@ -81,13 +81,15 @@ export class SquadRecordStore {
   }
 
   record(result: SquadResult): SquadRecordDecision {
-    if (!result || !isActiveCharacter(result.characterId) ||
+    // TEMP(P01-T01): records stay keyed by the lead hero until P02-T03 replaces this store with SquadProgressStore.
+    const characterId = result?.heroes?.[0];
+    if (!result || !characterId || !isActiveCharacter(characterId) ||
         !Number.isFinite(result.remainingUnits) || result.remainingUnits < 0 ||
         !Number.isFinite(result.elapsedMs) || result.elapsedMs < 0 ||
         !isIsoTimestamp(result.finishedAtIso)) {
       throw new TypeError('Invalid squad result for record storage');
     }
-    const previous = this.getBest(result.characterId);
+    const previous = this.getBest(characterId);
     if (result.outcome !== 'victory' || result.remainingUnits < 1) return { isNewBest: false, best: previous, previous };
 
     const candidate: SquadBest = {
@@ -98,7 +100,7 @@ export class SquadRecordStore {
     const isNewBest = previous === null || candidate.remainingUnits > previous.remainingUnits ||
       (candidate.remainingUnits === previous.remainingUnits && candidate.clearTimeMs < previous.clearTimeMs);
     if (isNewBest) {
-      this.snapshot = { version: 1, bestByCharacter: { ...this.snapshot.bestByCharacter, [result.characterId]: candidate } };
+      this.snapshot = { version: 1, bestByCharacter: { ...this.snapshot.bestByCharacter, [characterId]: candidate } };
       try {
         this.getStorage()?.setItem(SQUAD_RECORDS_STORAGE_KEY, JSON.stringify(this.snapshot));
       } catch {

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_AUDIO_PREFERENCES } from '../../audio/audioPreferences';
 import { formatSquadTime } from '../../game/squad/squadFormat';
 import type { SquadGameProps } from '../../game/squad/SquadGame';
-import type { SquadHudSnapshot, SquadResult } from '../../game/squad/squadTypes';
+import type { SquadHudSnapshot, SquadResult, SquadRunSetup } from '../../game/squad/squadTypes';
 
 const gameMock = vi.hoisted(() => ({ props: null as SquadGameProps | null }));
 const audioMock = vi.hoisted(() => ({ playEffect: vi.fn() }));
@@ -24,8 +24,14 @@ const RUNNING_HUD: SquadHudSnapshot = {
   upgrades: { fireRate: 1, damage: 0, multishot: 2 },
   boss: { kind: 'final', hp: 1200, maxHp: 2500 },
 };
+const SETUP: SquadRunSetup = {
+  heroes: [
+    { characterId: 'player-default', level: 1 }, { characterId: 'hanayo-hiyori', level: 1 }, { characterId: 'tokino-mary', level: 1 },
+  ],
+  stageNumber: 10,
+};
 const RESULT: SquadResult = {
-  characterId: 'player-default', outcome: 'victory', remainingUnits: 30, elapsedMs: 179_800,
+  heroes: ['player-default', 'hanayo-hiyori', 'tokino-mary'], stageNumber: 10, outcome: 'victory', remainingUnits: 30, elapsedMs: 179_800,
   sectionReached: 3, bossesDefeated: 3, enemiesDefeated: 250, finishedAtIso: '2026-11-27T00:00:00.000Z',
 };
 
@@ -39,7 +45,7 @@ function mockMedia({ coarse, landscape }: { coarse: boolean; landscape: boolean 
 
 function renderScreen(overrides: Partial<Parameters<typeof SquadRunScreen>[0]> = {}) {
   const props = {
-    characterId: 'player-default' as const, onFinish: vi.fn(), onExit: vi.fn(),
+    setup: SETUP, onFinish: vi.fn(), onExit: vi.fn(),
     audioPreferences: DEFAULT_AUDIO_PREFERENCES, onAudioPreferencesChange: vi.fn(), onUnlockAudio: vi.fn(),
     ...overrides,
   };

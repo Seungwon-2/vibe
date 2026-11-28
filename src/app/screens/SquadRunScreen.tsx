@@ -3,13 +3,12 @@ import type { AudioPreferences } from '../../audio/audioPreferences';
 import { browserRunnerAudio } from '../../audio/RunnerAudioManager';
 import { browserRunnerMusic } from '../../audio/RunnerMusicManager';
 import { getCharacter } from '../../game/characters/characterCatalog';
-import type { CharacterId } from '../../game/characters/characterTypes';
 import { getSquadSection } from '../../game/squad/squadCourse';
 import { formatSquadTime } from '../../game/squad/squadFormat';
 import { SquadGame } from '../../game/squad/SquadGame';
 import { SquadInputBridge } from '../../game/squad/SquadInput';
 import { createSquadState, getSquadHudSnapshot } from '../../game/squad/squadSimulation';
-import type { SquadEvent, SquadHudSnapshot, SquadResult } from '../../game/squad/squadTypes';
+import type { SquadEvent, SquadHudSnapshot, SquadResult, SquadRunSetup } from '../../game/squad/squadTypes';
 import { AudioSettingsDialog } from '../components/AudioSettingsDialog';
 import { CountdownOverlay } from '../components/CountdownOverlay';
 import './SquadRunScreen.css';
@@ -17,7 +16,7 @@ import './SquadRunScreen.css';
 const HIT_SOUND_GAP_MS = 120;
 
 export type SquadRunScreenProps = {
-  characterId: CharacterId;
+  setup: SquadRunSetup;
   onFinish(result: SquadResult): void;
   onExit(): void;
   audioPreferences: AudioPreferences;
@@ -36,10 +35,10 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return target.isContentEditable || !!target.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]');
 }
 
-export function SquadRunScreen({ characterId, onFinish, onExit, audioPreferences, onAudioPreferencesChange,
+export function SquadRunScreen({ setup, onFinish, onExit, audioPreferences, onAudioPreferencesChange,
   onUnlockAudio }: SquadRunScreenProps): React.JSX.Element {
-  const character = getCharacter(characterId);
-  const [hud, setHud] = useState<SquadHudSnapshot>(() => getSquadHudSnapshot(createSquadState(characterId)));
+  const character = getCharacter(setup.heroes[0].characterId);
+  const [hud, setHud] = useState<SquadHudSnapshot>(() => getSquadHudSnapshot(createSquadState(setup)));
   const [countdown, setCountdown] = useState<number | null>(3);
   const [userPaused, setUserPaused] = useState(false);
   const [rotateBlocked, setRotateBlocked] = useState(isTouchLandscape);
@@ -128,7 +127,7 @@ export function SquadRunScreen({ characterId, onFinish, onExit, audioPreferences
   return (
     <main className="squad-screen" aria-label={`${character.displayName} 분신 대행진`}>
       <div className="squad-stage" role="region" aria-label="분신 대행진 게임 화면">
-        <SquadGame characterId={characterId} inputBridge={inputBridge} paused={paused}
+        <SquadGame setup={setup} inputBridge={inputBridge} paused={paused}
           onHud={setHud} onEvent={handleEvent}
           onCountdown={(value) => setCountdown(value > 0 ? value : null)}
           onFinished={onFinish} />

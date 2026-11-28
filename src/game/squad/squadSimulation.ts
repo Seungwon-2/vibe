@@ -2,11 +2,11 @@ import { CHARACTERS } from '../characters/characterCatalog';
 import type { CharacterId } from '../characters/characterTypes';
 import { SQUAD_CONFIG } from './squadConfig';
 import { SQUAD_COURSE, getSectionForZ } from './squadCourse';
-import { getFormationRadius } from './squadFormation';
-import { getSquadPassive, type SquadPassiveDefinition } from './squadPassives';
+import { HERO_OFFSETS, getFormationRadius } from './squadFormation';
+import { combineSquadPassives, type SquadCombinedPassive } from './squadPassives';
 import type {
-  SquadBoss, SquadCourse, SquadCrate, SquadEnemy, SquadEvent, SquadGatePair, SquadHudSnapshot, SquadInput,
-  SquadPendingWave, SquadResult, SquadSide, SquadState,
+  SquadBoss, SquadCourse, SquadCrate, SquadEnemy, SquadEvent, SquadGatePair, SquadHeroSlot, SquadHudSnapshot, SquadInput,
+  SquadPendingWave, SquadResult, SquadRunSetup, SquadSide, SquadState,
 } from './squadTypes';
 
 const C = SQUAD_CONFIG;
@@ -26,20 +26,40 @@ function moveToward(value: number, target: number, maxStep: number): number {
   return value + Math.sign(target - value) * maxStep;
 }
 
-/** The four other characters, in catalog order; they become shadow enemies and bosses. */
-export function getEnemyRoster(characterId: CharacterId): readonly CharacterId[] {
-  return CHARACTERS.map(({ id }) => id).filter((id) => id !== characterId);
+/** The characters left out of the formation, in catalog order; they become the shadow wave enemies. */
+export function getEnemyRoster(heroIds: readonly CharacterId[]): readonly CharacterId[] {
+  return CHARACTERS.map(({ id }) => id).filter((id) => !heroIds.includes(id));
 }
 
-export function createSquadState(characterId: CharacterId, course: SquadCourse = SQUAD_COURSE): SquadState {
-  const enemyRoster = getEnemyRoster(characterId);
+function isIntegerInRange(value: number, min: number, max: number): boolean {
+  return Number.isInteger(value) && value >= min && value <= max;
+}
+
+function validateSetup(setup: SquadRunSetup): void {
+  const fail = (reason: string): never => {
+    throw new Error(`Invalid squad setup: ${reason}`);
+  };
+  if (!Array.isArray(setup.heroes) || setup.heroes.length !== 3) fail('exactly three heroes are required');
+  const ids = setup.heroes.map(({ characterId }) => characterId);
+  if (ids.some((id) => !CHARACTERS.some((character) => character.id === id))) fail('unknown hero');
+  if (new Set(ids).size !== ids.length) fail('heroes must be different characters');
+  if (setup.heroes.some(({ level }) => !isIntegerInRange(level, 1, C.heroMaxLevel))) fail(`hero level must be 1-${C.heroMaxLevel}`);
+  if (!isIntegerInRange(setup.stageNumber, 1, 10)) fail('stage number must be 1-10');
+}
+
+export function createSquadState(setup: SquadRunSetup, course: SquadCourse = SQUAD_COURSE): SquadState {
+  validateSetup(setup);
+  const ids = setup.heroes.map(({ characterId }) => characterId);
+  const passive = combineSquadPassives(ids);
   return {
-    characterId,
-    enemyRoster,
+    heroes: setup.heroes.map(({ characterId, level }) => ({ characterId, level, fireCooldownMs: 0 })),
+    stageNumber: setup.stageNumber,
+    passive,
+    enemyRoster: getEnemyRoster(ids),
     phase: 'ready',
     z: 0,
     x: 0,
-    units: C.startUnits + getSquadPassive(characterId).startUnitBonus,
+    units: C.startUnits + passive.startUnitBonus,
     elapsedMs: 0,
     section: 1,
     upgrades: { fireRate: 0, damage: 0, multishot: 0 },
@@ -61,7 +81,7 @@ export function createSquadState(characterId: CharacterId, course: SquadCourse =
     })),
     bosses: course.bosses.map((boss) => ({
       id: `boss-${boss.z}`, kind: boss.kind, z: boss.z, hp: boss.hp, maxHp: boss.hp,
-      characterId: enemyRoster[boss.rosterSlot], defeated: false, settled: false,
+      characterId: CHARACTERS[boss.characterIndex % CHARACTERS.length].id, defeated: false, settled: false,
     })),
     projectiles: [],
     pendingWaves: course.waves
@@ -111,7 +131,8 @@ export function getSquadHudSnapshot(state: SquadState): SquadHudSnapshot {
 export function createSquadResult(state: SquadState, finishedAt: Date): SquadResult {
   if (state.phase !== 'victory' && state.phase !== 'defeat') throw new Error('Squad run has not finished');
   return {
-    characterId: state.characterId,
+    heroes: state.heroes.map((hero) => hero.characterId),
+    stageNumber: state.stageNumber,
     outcome: state.phase,
     remainingUnits: state.units,
     elapsedMs: Math.round(state.elapsedMs),
@@ -163,11 +184,33 @@ function fireVolley(state: SquadState, radius: number, events: SquadEvent[]): vo
   for (let index = 0; index < count; index += 1) {
     const t = count === 1 ? 0 : (2 * index) / (count - 1) - 1;
     state.projectiles.push({
-      id: state.nextProjectileId++, volleyId, x: state.x + spreadRadius * t, z: state.z + C.projectileSpawnAheadM,
+      id: state.nextProjectileId++, volleyId, source: 'soldier', x: state.x + spreadRadius * t, z: state.z + C.projectileSpawnAheadM,
       vx: C.projectileSpeedMps * Math.tan(halfAngle * t), damage: total / count, travelledM: 0, alive: true,
     });
   }
   events.push({ type: 'volley', count });
+}
+
+/** Each hero fires one straight shot on its own cooldown; hero shots raise no volley event. */
+function fireHeroes(state: SquadState, dtMs: number): void {
+  const fireRate = 1 + C.fireRateBonusPerLevel * state.upgrades.fireRate;
+  const damageBonus = 1 + C.damageBonusPerLevel * state.upgrades.damage;
+  state.heroes.forEach((hero, index) => {
+    hero.fireCooldownMs -= dtMs;
+    if (!state.firing) {
+      hero.fireCooldownMs = Math.max(0, hero.fireCooldownMs);
+      return;
+    }
+    if (hero.fireCooldownMs > 0) return;
+    const slot = index as SquadHeroSlot;
+    state.projectiles.push({
+      id: state.nextProjectileId++, volleyId: -1, source: slot,
+      x: state.x + HERO_OFFSETS[slot].dx, z: state.z + HERO_OFFSETS[slot].dz + C.projectileSpawnAheadM, vx: 0,
+      damage: C.heroBaseDamage * (1 + C.heroDamagePerLevel * (hero.level - 1)) * damageBonus,
+      travelledM: 0, alive: true,
+    });
+    hero.fireCooldownMs += C.heroFireIntervalMs / fireRate;
+  });
 }
 
 function finishVictory(state: SquadState, events: SquadEvent[]): void {
@@ -186,7 +229,7 @@ function defeatBoss(state: SquadState, boss: SquadBoss, byContact: boolean, even
 }
 
 /** Moves projectiles and applies at most one hit each. Returns true when the final boss falls. */
-function moveProjectiles(state: SquadState, dtS: number, passive: SquadPassiveDefinition, events: SquadEvent[]): boolean {
+function moveProjectiles(state: SquadState, dtS: number, passive: SquadCombinedPassive, events: SquadEvent[]): boolean {
   for (const projectile of state.projectiles) {
     if (!projectile.alive) continue;
     const previousZ = projectile.z;
@@ -217,8 +260,10 @@ function moveProjectiles(state: SquadState, dtS: number, passive: SquadPassiveDe
       }
     }
     const side: SquadSide = projectile.x < 0 ? 'left' : 'right';
+    // Hero shots fly through gates so gate growth stays one step per soldier volley.
     for (const gate of state.gates) {
-      if (!gate.passed && gate[side].kind === 'add' && gate.z >= previousZ && gate.z <= projectile.z && gate.z < bestZ) {
+      if (projectile.source === 'soldier' && !gate.passed && gate[side].kind === 'add'
+        && gate.z >= previousZ && gate.z <= projectile.z && gate.z < bestZ) {
         hit = { kind: 'gate', target: gate };
         bestZ = gate.z;
       }
@@ -272,7 +317,7 @@ function moveProjectiles(state: SquadState, dtS: number, passive: SquadPassiveDe
 
 function stepSquad(state: SquadState, dtMs: number, input: SquadInput, events: SquadEvent[]): void {
   const dtS = dtMs / 1000;
-  const passive = getSquadPassive(state.characterId);
+  const passive = state.passive;
   state.elapsedMs += dtMs;
 
   if (input.targetX !== null) {
@@ -316,6 +361,7 @@ function stepSquad(state: SquadState, dtMs: number, input: SquadInput, events: S
     fireVolley(state, radius, events);
     state.fireCooldownMs += C.baseFireIntervalMs / (1 + C.fireRateBonusPerLevel * state.upgrades.fireRate);
   }
+  fireHeroes(state, dtMs);
 
   if (moveProjectiles(state, dtS, passive, events)) return;
   state.projectiles = state.projectiles.filter((projectile) => projectile.alive);

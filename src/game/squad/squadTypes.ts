@@ -1,11 +1,19 @@
 import type { CharacterId } from '../characters/characterTypes';
 import type { RunnerBiomeId } from '../runner/runnerTypes';
+import type { SquadCombinedPassive } from './squadPassives';
 
 export type SquadPhase = 'ready' | 'running' | 'paused' | 'victory' | 'defeat';
 export type SquadSectionIndex = 1 | 2 | 3;
 export type SquadUpgradeKind = 'fireRate' | 'damage' | 'multishot';
 export type SquadUpgradeLevels = Record<SquadUpgradeKind, number>;
 export type SquadSide = 'left' | 'right';
+export type SquadHeroSlot = 0 | 1 | 2;
+export type SquadHeroLoadout = Readonly<{ characterId: CharacterId; level: number }>; // level: integer 1..10
+export type SquadRunSetup = Readonly<{
+  heroes: readonly [SquadHeroLoadout, SquadHeroLoadout, SquadHeroLoadout];
+  stageNumber: number; // integer 1..10
+}>;
+export type SquadHeroState = { characterId: CharacterId; level: number; fireCooldownMs: number };
 
 export type SquadGateSide =
   | { kind: 'add'; value: number } // value may be negative; shooting raises it
@@ -14,7 +22,8 @@ export type SquadGateSide =
 export type SquadGateSpec = Readonly<{ z: number; left: SquadGateSide; right: SquadGateSide }>;
 export type SquadWaveSpec = Readonly<{ z: number; x: number; count: number; hp: number }>;
 export type SquadCrateSpec = Readonly<{ z: number; x: number; hp: number; reward: SquadUpgradeKind }>;
-export type SquadBossSpec = Readonly<{ z: number; kind: 'mid' | 'final'; hp: number; rosterSlot: 0 | 1 | 2 }>;
+// characterIndex picks from CHARACTERS (modulo its length), so a boss may be a deployed hero's shadow.
+export type SquadBossSpec = Readonly<{ z: number; kind: 'mid' | 'final'; hp: number; characterIndex: number }>;
 export type SquadCourse = Readonly<{
   gates: readonly SquadGateSpec[];
   waves: readonly SquadWaveSpec[];
@@ -33,15 +42,20 @@ export type SquadGatePair = {
 export type SquadEnemy = { id: string; x: number; z: number; hp: number; maxHp: number; characterId: CharacterId; alive: boolean };
 export type SquadCrate = { id: string; x: number; z: number; hp: number; maxHp: number; reward: SquadUpgradeKind; broken: boolean; passed: boolean };
 export type SquadBoss = { id: string; kind: 'mid' | 'final'; z: number; hp: number; maxHp: number; characterId: CharacterId; defeated: boolean; settled: boolean };
-export type SquadProjectile = { id: number; volleyId: number; x: number; z: number; vx: number; damage: number; travelledM: number; alive: boolean };
+export type SquadProjectile = {
+  id: number; volleyId: number; source: 'soldier' | SquadHeroSlot;
+  x: number; z: number; vx: number; damage: number; travelledM: number; alive: boolean;
+};
 export type SquadPendingWave = SquadWaveSpec & { id: string; waveIndex: number };
 
 export type SquadState = {
-  characterId: CharacterId;
-  enemyRoster: readonly CharacterId[]; // the four other characters, CHARACTERS order
+  heroes: SquadHeroState[]; // length 3, setup order = slots 0, 1, 2
+  stageNumber: number;
+  passive: SquadCombinedPassive;
+  enemyRoster: readonly CharacterId[]; // the two undeployed characters, CHARACTERS order
   phase: SquadPhase;
   z: number; x: number;
-  units: number;
+  units: number; // soldiers only; heroes never fall
   elapsedMs: number;
   section: SquadSectionIndex;
   upgrades: SquadUpgradeLevels;
@@ -80,7 +94,9 @@ export type SquadHudSnapshot = Readonly<{
 }>;
 
 export type SquadResult = Readonly<{
-  characterId: CharacterId; outcome: 'victory' | 'defeat';
+  heroes: readonly CharacterId[]; // formation order
+  stageNumber: number;
+  outcome: 'victory' | 'defeat';
   remainingUnits: number; elapsedMs: number; sectionReached: SquadSectionIndex;
   bossesDefeated: number; enemiesDefeated: number; finishedAtIso: string;
 }>;

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { CHARACTERS } from '../characters/characterCatalog';
 import type { CharacterId } from '../characters/characterTypes';
 import { getBiomeById } from '../visuals/runnerBiomes';
 import {
@@ -10,9 +11,9 @@ import { getFormationOffsets } from './squadFormation';
 import type { SquadInputBridge } from './SquadInput';
 import { SQUAD_CAMERA, SQUAD_VIEWPORT, projectSquadPoint, type ProjectedPoint } from './squadProjection';
 import {
-  advanceSquad, createSquadResult, createSquadState, getEnemyRoster, getSquadHudSnapshot, setSquadPaused, startSquadRun,
+  advanceSquad, createSquadResult, createSquadState, getSquadHudSnapshot, setSquadPaused, startSquadRun,
 } from './squadSimulation';
-import type { SquadEvent, SquadGateSide, SquadHudSnapshot, SquadResult, SquadState } from './squadTypes';
+import type { SquadEvent, SquadGateSide, SquadHudSnapshot, SquadResult, SquadRunSetup, SquadState } from './squadTypes';
 
 export type SquadSceneCallbacks = {
   onHud(snapshot: SquadHudSnapshot): void;
@@ -67,6 +68,8 @@ function gateColor(side: SquadGateSide): number {
 }
 
 export class SquadScene extends Phaser.Scene {
+  private setup!: SquadRunSetup;
+  // TEMP(P01-T01): the first hero stands in for the whole squad until P02-T01 draws all three heroes.
   private characterId!: CharacterId;
   private state!: SquadState;
   private bridge!: SquadInputBridge;
@@ -98,13 +101,15 @@ export class SquadScene extends Phaser.Scene {
   }
 
   preload(): void {
-    this.characterId = this.registry.get('squadCharacterId') as CharacterId;
+    this.setup = this.registry.get('squadSetup') as SquadRunSetup;
+    this.characterId = this.setup.heroes[0].characterId;
     this.callbacks = this.registry.get('squadCallbacks') as SquadSceneCallbacks;
     for (const frames of Object.values(getSquadBackFrames(this.characterId))) {
       for (const frame of frames) this.load.image(frame.textureKey, frame.url);
     }
-    for (const enemyId of getEnemyRoster(this.characterId)) {
-      const shadow = getSquadShadowTexture(enemyId);
+    // Bosses may wear a deployed hero's shadow, so every character's shadow is loaded.
+    for (const { id } of CHARACTERS) {
+      const shadow = getSquadShadowTexture(id);
       this.load.image(shadow.textureKey, shadow.url);
     }
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, this.handleLoadError, this);
@@ -112,7 +117,7 @@ export class SquadScene extends Phaser.Scene {
 
   create(): void {
     this.bridge = this.registry.get('squadInputBridge') as SquadInputBridge;
-    this.state = createSquadState(this.characterId);
+    this.state = createSquadState(this.setup);
     const frames = getSquadBackFrames(this.characterId);
     this.idleTexture = frames['back-idle'][0].textureKey;
     for (const name of ['back-run', 'back-attack'] as const) {

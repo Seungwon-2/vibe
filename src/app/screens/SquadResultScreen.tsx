@@ -13,7 +13,7 @@ export type SquadResultScreenProps = {
 };
 
 export function SquadResultScreen({ result, decision, onRetry, onChooseCharacter, onModeSelect }: SquadResultScreenProps): React.JSX.Element {
-  const character = getCharacter(result.characterId);
+  const character = getCharacter(result.heroes[0]);
   const victory = result.outcome === 'victory';
   const badge = victory ? (decision.isNewBest ? 'NEW BEST' : 'STAGE CLEAR') : 'SQUAD DOWN';
   return (

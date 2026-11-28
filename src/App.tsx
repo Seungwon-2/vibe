@@ -33,7 +33,7 @@ import { ResumeSessionDialog } from './app/components/ResumeSessionDialog';
 import { moveDirectionalFocus } from './app/keyboardNavigation';
 import { browserRunnerSessionStore, getSessionStoreWarning } from './services/RunnerSessionStore';
 import type { RunnerActiveSession, RunnerSessionEnvelope, RunnerSessionScope, RunnerTerminalSession } from './game/runner/runnerSessionTypes';
-import type { SquadResult } from './game/squad/squadTypes';
+import type { SquadResult, SquadRunSetup } from './game/squad/squadTypes';
 import { browserSquadRecordStore, type SquadRecordDecision } from './services/SquadRecordStore';
 
 const RunScreen = lazy(async () => {
@@ -45,6 +45,16 @@ const SquadRunScreen = lazy(async () => {
   const module = await import('./app/screens/SquadRunScreen');
   return { default: module.SquadRunScreen };
 });
+
+// TEMP(P01-T01): removed in P02-T03 when stage select and formation screens exist
+const SQUAD_BRIDGE_ORDER: readonly CharacterId[] = ['player-default', 'hanayo-hiyori', 'tokino-mary', 'goth-student', 'cogane-rang'];
+
+// TEMP(P01-T01): removed in P02-T03 when stage select and formation screens exist
+function bridgeSquadSetup(characterId: CharacterId): SquadRunSetup {
+  const [first, second, third] = [characterId, ...SQUAD_BRIDGE_ORDER.filter((id) => id !== characterId)];
+  const hero = (id: CharacterId) => ({ characterId: id, level: 1 });
+  return { heroes: [hero(first), hero(second), hero(third)], stageNumber: 10 };
+}
 
 type AppScreen = 'menu' | 'mode-select' | 'character-select' | 'stage-select' | 'run' | 'result' | 'rankings' | 'personal-history' | 'achievements' | 'shop'
   | 'squad-run' | 'squad-result';
@@ -604,7 +614,7 @@ function App(): React.JSX.Element {
     const currentSquadRunId = squadRunId;
     return (
       <Suspense fallback={<main className="run-screen run-screen--loading" role="status">게임을 준비하고 있어요…</main>}>
-        <SquadRunScreen key={`squad:${currentSquadRunId}:${selectedCharacterId}`} characterId={selectedCharacterId}
+        <SquadRunScreen key={`squad:${currentSquadRunId}:${selectedCharacterId}`} setup={bridgeSquadSetup(selectedCharacterId)}
           audioPreferences={audioPreferences} onAudioPreferencesChange={setAudioPreferences}
           onUnlockAudio={() => browserRunnerAudio.unlock()}
           onExit={() => setScreen('menu')}
@@ -622,7 +632,7 @@ function App(): React.JSX.Element {
 
   if (screen === 'squad-result' && squadFinished) {
     return <SquadResultScreen result={squadFinished.result} decision={squadFinished.decision}
-      onRetry={() => startSquadRun(squadFinished.result.characterId)}
+      onRetry={() => startSquadRun(squadFinished.result.heroes[0])}
       onChooseCharacter={() => setScreen('character-select')}
       onModeSelect={() => setScreen('mode-select')} />;
   }

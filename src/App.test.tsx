@@ -82,10 +82,13 @@ vi.mock('./game/runner/RunnerGame', async () => {
 });
 
 vi.mock('./app/screens/SquadRunScreen', () => ({
-  SquadRunScreen: ({ characterId, onFinish }: { characterId: string; onFinish(result: unknown): void }) => (
-    <div data-testid="squad-run-mock" data-character={characterId}>
+  SquadRunScreen: ({ setup, onFinish }: {
+    setup: { heroes: readonly { characterId: string }[]; stageNumber: number }; onFinish(result: unknown): void;
+  }) => (
+    <div data-testid="squad-run-mock" data-heroes={setup.heroes.map(({ characterId }) => characterId).join(',')} data-stage={setup.stageNumber}>
       <button type="button" onClick={() => onFinish({
-        characterId, outcome: 'victory', remainingUnits: 30, elapsedMs: 179_800, sectionReached: 3,
+        heroes: setup.heroes.map(({ characterId }) => characterId), stageNumber: setup.stageNumber,
+        outcome: 'victory', remainingUnits: 30, elapsedMs: 179_800, sectionReached: 3,
         bossesDefeated: 3, enemiesDefeated: 250, finishedAtIso: '2026-11-27T00:00:00.000Z',
       })}>finish squad mock</button>
     </div>
@@ -360,7 +363,9 @@ describe('Clone March flow', () => {
     fireEvent.click(document.querySelector('.mode-option--squad')!);
     expect(screen.getByRole('heading', { name: '누구의 분신 부대로 출발할까요?' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /출발하기/ }));
-    expect(await screen.findByTestId('squad-run-mock')).toHaveAttribute('data-character', 'player-default');
+    const squadRun = await screen.findByTestId('squad-run-mock');
+    expect(squadRun).toHaveAttribute('data-heroes', 'player-default,hanayo-hiyori,tokino-mary');
+    expect(squadRun).toHaveAttribute('data-stage', '10');
 
     fireEvent.click(screen.getByRole('button', { name: 'finish squad mock' }));
     expect(screen.getByRole('heading', { name: '분신 대행진 돌파!' })).toBeInTheDocument();

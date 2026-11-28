@@ -4,6 +4,11 @@ export type FormationOffset = Readonly<{ dx: number; dz: number }>;
 
 export const GOLDEN_ANGLE_RAD = 2.399963229728653;
 
+/** Front-row hero positions for slots 0, 1, 2, relative to the squad centre (z grows forward). */
+export const HERO_OFFSETS: readonly FormationOffset[] = Object.freeze([
+  Object.freeze({ dx: -0.9, dz: 1.1 }), Object.freeze({ dx: 0, dz: 1.4 }), Object.freeze({ dx: 0.9, dz: 1.1 }),
+]);
+
 function drawnUnits(units: number): number {
   return Math.max(0, Math.min(Math.floor(units), SQUAD_CONFIG.drawnUnitCap));
 }

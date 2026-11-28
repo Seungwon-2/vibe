@@ -39,3 +39,21 @@ export const SQUAD_PASSIVES: Readonly<Record<CharacterId, SquadPassiveDefinition
 export function getSquadPassive(characterId: CharacterId): SquadPassiveDefinition {
   return SQUAD_PASSIVES[characterId];
 }
+
+export type SquadCombinedPassive = Readonly<{
+  startUnitBonus: number; crateDamageMultiplier: number; bossDamageMultiplier: number;
+  gateIncrementBonus: number; contactGuardEvery: number;
+}>;
+
+/** Every deployed hero's passive applies: bonuses add, multipliers stack, and the most frequent guard wins. */
+export function combineSquadPassives(characterIds: readonly CharacterId[]): SquadCombinedPassive {
+  const passives = characterIds.map(getSquadPassive);
+  const guards = passives.map(({ contactGuardEvery }) => contactGuardEvery).filter((every) => every > 0);
+  return Object.freeze({
+    startUnitBonus: passives.reduce((sum, passive) => sum + passive.startUnitBonus, 0),
+    crateDamageMultiplier: passives.reduce((product, passive) => product * passive.crateDamageMultiplier, 1),
+    bossDamageMultiplier: passives.reduce((product, passive) => product * passive.bossDamageMultiplier, 1),
+    gateIncrementBonus: passives.reduce((sum, passive) => sum + passive.gateIncrementBonus, 0),
+    contactGuardEvery: guards.length > 0 ? Math.min(...guards) : 0,
+  });
+}

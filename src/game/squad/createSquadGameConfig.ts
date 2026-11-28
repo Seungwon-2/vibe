@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
-import type { CharacterId } from '../characters/characterTypes';
 import type { SquadInputBridge } from './SquadInput';
 import { SQUAD_VIEWPORT } from './squadProjection';
 import { SquadScene, type SquadSceneCallbacks } from './SquadScene';
+import type { SquadRunSetup } from './squadTypes';
 
 export function createSquadGameConfig(
   parent: HTMLElement,
-  characterId: CharacterId,
+  setup: SquadRunSetup,
   inputBridge: SquadInputBridge,
   callbacks: SquadSceneCallbacks,
   paused: boolean,
@@ -23,7 +23,7 @@ export function createSquadGameConfig(
     scene: [SquadScene],
     callbacks: {
       preBoot: (game) => {
-        game.registry.set('squadCharacterId', characterId);
+        game.registry.set('squadSetup', setup);
         game.registry.set('squadInputBridge', inputBridge);
         game.registry.set('squadCallbacks', callbacks);
         game.registry.set('paused', paused);

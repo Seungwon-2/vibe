@@ -4,7 +4,7 @@ import type { SquadResult } from '../../game/squad/squadTypes';
 import { SquadResultScreen } from './SquadResultScreen';
 
 const VICTORY: SquadResult = {
-  characterId: 'player-default', outcome: 'victory', remainingUnits: 42, elapsedMs: 179_800,
+  heroes: ['player-default', 'hanayo-hiyori', 'tokino-mary'], stageNumber: 10, outcome: 'victory', remainingUnits: 42, elapsedMs: 179_800,
   sectionReached: 3, bossesDefeated: 3, enemiesDefeated: 300, finishedAtIso: '2026-11-27T00:00:00.000Z',
 };
 const DEFEAT: SquadResult = { ...VICTORY, outcome: 'defeat', remainingUnits: 0, elapsedMs: 70_000, sectionReached: 2, bossesDefeated: 1 };

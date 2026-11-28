@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS } from '../characters/characterCatalog';
-import { getSquadPassive } from './squadPassives';
+import { combineSquadPassives, getSquadPassive } from './squadPassives';
 
 const DEFAULTS = { startUnitBonus: 0, crateDamageMultiplier: 1, bossDamageMultiplier: 1, gateIncrementBonus: 0, contactGuardEvery: 0 };
 
@@ -24,5 +24,18 @@ describe('squad passives', () => {
       getSquadPassive(characterId);
     expect({ startUnitBonus, crateDamageMultiplier, bossDamageMultiplier, gateIncrementBonus, contactGuardEvery })
       .toEqual({ ...DEFAULTS, ...bonus });
+  });
+
+  it('combines deployed passives: bonuses add, multipliers stack, the smallest guard wins', () => {
+    expect(combineSquadPassives(['player-default', 'hanayo-hiyori', 'tokino-mary'])).toEqual({
+      startUnitBonus: 2, crateDamageMultiplier: 1, bossDamageMultiplier: 1, gateIncrementBonus: 1, contactGuardEvery: 5,
+    });
+    expect(combineSquadPassives(['goth-student', 'cogane-rang', 'hanayo-hiyori'])).toEqual({
+      ...DEFAULTS, crateDamageMultiplier: 1.2, bossDamageMultiplier: 1.1, gateIncrementBonus: 1,
+    });
+    const doubled = combineSquadPassives(['player-default', 'player-default', 'goth-student', 'goth-student']);
+    expect(doubled.startUnitBonus).toBe(4);
+    expect(doubled.crateDamageMultiplier).toBeCloseTo(1.44, 10);
+    expect(combineSquadPassives([])).toEqual(DEFAULTS);
   });
 });

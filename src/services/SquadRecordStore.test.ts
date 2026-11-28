@@ -13,7 +13,7 @@ function memoryStorage(initial: Record<string, string> = {}) {
 
 function result(overrides: Partial<SquadResult> = {}): SquadResult {
   return {
-    characterId: 'player-default', outcome: 'victory', remainingUnits: 20, elapsedMs: 170_000,
+    heroes: ['player-default', 'hanayo-hiyori', 'tokino-mary'], stageNumber: 10, outcome: 'victory', remainingUnits: 20, elapsedMs: 170_000,
     sectionReached: 3, bossesDefeated: 3, enemiesDefeated: 300, finishedAtIso: '2026-11-27T10:00:00.000Z',
     ...overrides,
   };
@@ -77,7 +77,7 @@ describe('SquadRecordStore', () => {
 
   it('reads back the same record from a new store instance', () => {
     const storage = memoryStorage();
-    new SquadRecordStore(storage).record(result({ characterId: 'tokino-mary', remainingUnits: 33 }));
+    new SquadRecordStore(storage).record(result({ heroes: ['tokino-mary', 'player-default', 'hanayo-hiyori'], remainingUnits: 33 }));
     expect(new SquadRecordStore(storage).getBest('tokino-mary')).toMatchObject({ remainingUnits: 33 });
   });
 });
