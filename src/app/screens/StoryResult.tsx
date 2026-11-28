@@ -31,7 +31,7 @@ export function StoryResult({ result, settlement, newlyUnlockedAchievementIds, a
         <div className="result-character" style={{ '--character-accent': character.accentColor } as React.CSSProperties}>
           <div className="result-character__stage">
             <span className="result-character__badge">{cleared ? 'COURSE CLEAR' : 'TRY AGAIN'}</span>
-            <CharacterPreview character={character} selected={false} playbackRate={0.6}
+            <CharacterPreview character={character} selected={false} playbackRate={0.6} loop={false}
               animation={cleared ? 'victory' : 'gameOver'} />
           </div>
           <span className="result-character__name">{character.displayName}</span>
@@ -48,7 +48,6 @@ export function StoryResult({ result, settlement, newlyUnlockedAchievementIds, a
           <div className="story-result-rewards" role="status">
             <strong>지갑에 코인 {settlement.depositedCoins.toLocaleString()}개 적립</strong>
             {achievementBonusCoins > 0 && <span>업적 보상 코인 +{achievementBonusCoins}</span>}
-            {settlement.newlyUnlockedCharacterId && <span>{getCharacter(settlement.newlyUnlockedCharacterId).displayName} 해금!</span>}
             {settlement.newlyUnlockedStageId && <span>새 스테이지 해금!</span>}
             {[...new Set(settlement.newlyClaimedCosmeticIds)].map((id) => <span key={id}>꾸미기 보상 해금 · {getCosmeticDisplayName(id)}</span>)}
             {unlockedNames.map((name) => <span key={name}>업적 달성 · {name}</span>)}

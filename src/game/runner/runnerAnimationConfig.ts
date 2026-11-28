@@ -6,6 +6,17 @@ export function usesSlideTransitions(characterId: CharacterId): boolean {
   return characterId === 'player-default' || characterId === 'goth-student';
 }
 
+export function getDoubleJumpAnimationFrames(character: CharacterDefinition) {
+  const frames = character.qualityAnimations.doubleJump;
+  // Keep the frame slots available to saved runs while holding the selected pose.
+  const rise = character.id === 'cogane-rang' ? [...frames.slice(0, 5), frames[4]] : frames;
+  const fall = rise.slice(4);
+  return {
+    rise,
+    fall: character.id === 'goth-student' ? fall.map(() => frames[5]) : fall,
+  };
+}
+
 export function getRunnerAnimationPlayback(name: string, character: CharacterDefinition): RunnerAnimationPlayback {
   const isFall = name === 'jump-fall' || name === 'double-jump-fall';
   const isTerminal = name === 'victory' || name === 'gameOver';

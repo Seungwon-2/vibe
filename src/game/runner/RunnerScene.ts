@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { getCharacter } from '../characters/characterCatalog';
+import { getCharacterDetailAnimations } from '../characters/characterDetailMotion';
 import type { CharacterId } from '../characters/characterTypes';
 import { advanceRunner, beginRunnerSlide, collectPickup, createRunnerSnapshot, pauseRunner, resumeRunner, startRunner } from './RunnerSimulation';
 import { RunnerPlayer, RUNNER_GROUND_Y, RUNNER_PLAYER_X } from './RunnerPlayer';
@@ -14,13 +15,19 @@ import type { RunnerEvent } from './runnerEvents';
 import { browserPersonalBestStore } from '../../services/PersonalBestStore';
 import type { RunnerFinishOutcome } from './runnerTypes';
 import { RunnerBackdrop } from '../visuals/RunnerBackdrop';
+import { RUNNER_BIOME_ART } from '../visuals/runnerBiomes';
+import { getStoryStage } from './storyConfig';
+import { drawHiyoriGuard } from '../visuals/hiyoriGuardArt';
 import { getHurtAnimationFrames } from './hurtAnimation';
 import { PitSpawner } from './PitSpawner';
 import type { PitFallContactResult } from './PitSpawner';
 import { RunnerTrailEffect } from './RunnerTrailEffect';
-import { getRunnerAnimationPlayback, usesSlideTransitions } from './runnerAnimationConfig';
-import { getRunnerCameraFrame } from './runnerViewport';
+import { getDoubleJumpAnimationFrames, getRunnerAnimationPlayback, usesSlideTransitions } from './runnerAnimationConfig';
+import { getRunnerCameraFrame, RUNNER_VIEWPORT } from './runnerViewport';
+import { RunnerDetailMotion } from './runnerDetailMotion';
 import type { RunnerActiveSession, RunnerEngineCheckpoint, RunnerWorldEntityCheckpoint } from './runnerSessionTypes';
+
+const RESAMPLED_DETAIL_CHARACTERS = new Set<CharacterId>(['goth-student', 'hanayo-hiyori']);
 
 export class RunnerScene extends Phaser.Scene {
   private visualMode: RunnerVisualMode = 'calm';
@@ -36,7 +43,10 @@ export class RunnerScene extends Phaser.Scene {
   private collectibles!: CollectibleSpawner;
   private backdrop!: RunnerBackdrop;
   private passiveEffectArt!: Phaser.GameObjects.Graphics;
+  private readonly motionPreference = typeof window !== 'undefined'
+    ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : undefined;
   private trailEffect!: RunnerTrailEffect;
+  private detailMotion?: RunnerDetailMotion;
   private pits!: PitSpawner;
   private finishEmitted = false;
   private terminalFinishedAtIso: string | null = null;
@@ -52,17 +62,29 @@ export class RunnerScene extends Phaser.Scene {
   }
 
   preload(): void {
+    const storyStageId = this.registry.get('storyStageId') as StoryStageId | null | undefined;
+    const stageArtwork = storyStageId
+      ? [RUNNER_BIOME_ART[getStoryStage(storyStageId).biomeId]]
+      : Object.values(RUNNER_BIOME_ART);
+    for (const { key, url } of stageArtwork) this.load.image(key, url);
     const character = getCharacter(this.registry.get('characterId') as CharacterId);
     const qualityFrames = new Map(character.qualityAnimations.run.map((frame) => [frame.textureKey, frame.url]));
     for (const frames of Object.values(character.qualityAnimations)) {
       for (const frame of frames) qualityFrames.set(frame.textureKey, frame.url);
     }
     for (const [textureKey, url] of qualityFrames) this.load.image(textureKey, url);
+    const useResampledArt = RESAMPLED_DETAIL_CHARACTERS.has(character.id);
+    for (const frames of Object.values(getCharacterDetailAnimations(character.id))) {
+      for (const { textureKey, url } of frames) {
+        const gameplayUrl = useResampledArt ? url.replace('/detail/', '/detail-gameplay/').replace(/\.png$/, '.webp') : url;
+        this.load.image(textureKey, gameplayUrl);
+      }
+    }
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, this.handleLoadError, this);
   }
 
   create(): void {
-    const view = getRunnerCameraFrame();
+    const view = getRunnerCameraFrame(this.scale.width / RUNNER_VIEWPORT.width);
     this.cameras.main.setZoom(view.zoom);
     this.cameras.main.setScroll(view.scrollX, view.scrollY);
     const characterId = this.registry.get('characterId') as CharacterId;
@@ -84,19 +106,14 @@ export class RunnerScene extends Phaser.Scene {
       this.snapshot.mode === 'story' ? this.snapshot.storyStageId ?? null : null, this.visualMode);
     this.passiveEffectArt = this.add.graphics().setDepth(3);
 
-    const { slide, doubleJump } = character.qualityAnimations;
-    const doubleJumpFall = doubleJump.slice(4);
+    const { slide } = character.qualityAnimations;
+    const doubleJump = getDoubleJumpAnimationFrames(character);
     const animationFrames = {
       run: character.qualityAnimations.run,
       jump: character.qualityAnimations.jump.slice(0, 4),
       'jump-fall': character.qualityAnimations.jump.slice(4),
-      // A second jump reaches its apex after about 0.47s. All six frames at
-      // 12 fps fit the ascent, including the spin recovery in frames 4–5.
-      doubleJump,
-      // Keep both frame slots readable by saved runs while Toa holds the last pose.
-      'double-jump-fall': characterId === 'goth-student'
-        ? doubleJumpFall.map(() => doubleJump[5])
-        : doubleJumpFall,
+      doubleJump: doubleJump.rise,
+      'double-jump-fall': doubleJump.fall,
       // Keep the old low-pose animation for saved runs.
       slide: character.available ? slide.slice(2, 4) : slide.slice(1, 4),
       ...(usesSlideTransitions(characterId) && {
@@ -133,14 +150,14 @@ export class RunnerScene extends Phaser.Scene {
       this.registry.get('runnerTutorialEnabled') === true, () => this.player.isSliding,
       characterId === 'goth-student' ? 68 : undefined);
     this.collectibles = new CollectibleSpawner(this, this.player.gameObject, this.handlePickup, characterId);
-    this.pits = new PitSpawner(this, this.player.gameObject, this.handlePitFall,
-      this.registry.get('runnerTutorialEnabled') === true);
+    this.pits = new PitSpawner(this, this.player.gameObject, this.handlePitFall);
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.handleBlur);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
     this.events.once(Phaser.Scenes.Events.DESTROY, this.cleanup, this);
-    if (initialSession && this.restoreCheckpoint(initialSession.engine, initialSession.snapshot)) {
+    const restored = Boolean(initialSession && this.restoreCheckpoint(initialSession.engine, initialSession.snapshot));
+    if (restored) {
       this.publish(this.snapshot, true);
       this.setPaused(true);
     } else {
@@ -156,7 +173,16 @@ export class RunnerScene extends Phaser.Scene {
       this.eventEmitter.countdown(3);
       if (this.registry.get('paused')) this.setPaused(true);
     }
+    this.detailMotion = new RunnerDetailMotion(this, sprite, character, restored && this.player.isSliding,
+      () => this.spawner.isUnderOverhead(sprite.x));
+    this.updateDetailMotion(0, 0);
+    this.events.on(Phaser.Scenes.Events.POST_UPDATE, this.updateDetailMotion);
   }
+
+  private readonly updateDetailMotion = (_time: number, deltaMs: number): void => {
+    const elapsed = this.snapshot.phase === 'countdown' ? RUNNER_CONFIG.countdownMs - this.countdownRemainingMs : null;
+    this.detailMotion?.update(deltaMs, elapsed);
+  };
 
   update(_time: number, deltaMs: number): void {
     if (!this.player || this.snapshot.phase === 'finished' || this.pitFallCinematicActive) return;
@@ -182,12 +208,12 @@ export class RunnerScene extends Phaser.Scene {
       this.eventEmitter.playerAction(this.player.jumpCount === 1 ? 'jump' : 'double-jump');
     }
     this.player.update(deltaMs);
-    const gateAwards: { id: RunnerGateId; awardedMs: number }[] = [];
+    const passedGates: RunnerGateId[] = [];
     const { state, result } = advanceRunner(this.snapshot, deltaMs,
-      (id, awardedMs) => gateAwards.push({ id, awardedMs }));
+      (id) => passedGates.push(id));
     this.backdrop.update(state, deltaMs);
-    this.publish(state, gateAwards.length > 0 || result !== null);
-    for (const gate of gateAwards) this.eventEmitter.gate(gate.id, gate.awardedMs);
+    this.publish(state, passedGates.length > 0 || result !== null);
+    for (const gateId of passedGates) this.eventEmitter.gate(gateId);
     this.player.setHurt(state.staggerRemainingMs > 0);
     this.player.setProtected(state.protectionRemainingMs, state.giantRecoveryRemainingMs);
     this.player.setPassiveEffect(state.passiveEffectRemainingMs);
@@ -389,13 +415,15 @@ export class RunnerScene extends Phaser.Scene {
       this.passiveEffectArt.lineStyle(3, 0xd8b7ff, 0.8).lineBetween(x - 66, y + 15, x - 4, y + 15);
       return;
     }
-    this.passiveEffectArt.fillStyle(0xff7fbd, 0.2).fillCircle(x, y, 48);
-    this.passiveEffectArt.fillStyle(0xff68ad, 0.94)
-      .fillTriangle(x - 28, y + 14, x - 20, y - 14, x - 11, y + 14)
-      .fillTriangle(x - 10, y + 18, x, y - 22, x + 9, y + 18)
-      .fillTriangle(x + 10, y + 14, x + 20, y - 13, x + 28, y + 14);
-    this.passiveEffectArt.fillStyle(0xffe2f0, 0.9)
-      .fillCircle(x - 20, y + 5, 3).fillCircle(x, y - 2, 3).fillCircle(x + 20, y + 5, 3);
+    const sprite = this.player.gameObject;
+    drawHiyoriGuard(this.passiveEffectArt, {
+      x: sprite.x,
+      feetY: sprite.y,
+      scale: sprite.displayWidth / 96,
+      remainingMs,
+      rescuing: this.player.isRescuingFromPit,
+      reducedMotion: this.motionPreference?.matches === true,
+    });
   }
 
   private readonly handlePickup = (pickup: PickupDefinition): void => {
@@ -403,7 +431,7 @@ export class RunnerScene extends Phaser.Scene {
     if (next === this.snapshot) return;
     const awardedMs = next.mode === 'story' && pickup.kind === 'time'
       ? RUNNER_CONFIG.storySpeedBoostMs
-      : next.remainingMs - this.snapshot.remainingMs;
+      : 0;
     this.publish(next, true);
     this.player.setGiant(next.giantRemainingMs > 0);
     this.eventEmitter.pickup(pickup.id, pickup.kind, awardedMs);
@@ -590,6 +618,7 @@ export class RunnerScene extends Phaser.Scene {
   };
 
   private handleLoadError(file: { key: string }): void {
+    if (Object.values(RUNNER_BIOME_ART).some(({ key }) => key === file.key)) return; // The backdrop draws missing art.
     const callback = this.registry.get('onError') as (error: Error) => void;
     callback(new Error(`캐릭터 이미지 로딩 실패: ${file.key}`));
   }
@@ -599,6 +628,9 @@ export class RunnerScene extends Phaser.Scene {
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleBlur);
     this.load.off(Phaser.Loader.Events.FILE_LOAD_ERROR, this.handleLoadError, this);
+    this.events.off(Phaser.Scenes.Events.POST_UPDATE, this.updateDetailMotion);
+    this.detailMotion?.destroy();
+    this.detailMotion = undefined;
     this.heldKeyboardActions.clear();
     this.inputBridge?.clear();
     this.pitFallTween?.stop();

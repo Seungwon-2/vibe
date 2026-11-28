@@ -6,7 +6,7 @@ import { RunnerScene } from './RunnerScene';
 import { RUNNER_CONFIG } from './runnerConfig';
 import type { RunnerEvent } from './runnerEvents';
 import type { RunnerActiveSession } from './runnerSessionTypes';
-import { RUNNER_VIEWPORT } from './runnerViewport';
+import { getRunnerRenderDensity, RUNNER_VIEWPORT } from './runnerViewport';
 
 export type RunnerGameCallbacks = {
   onSnapshot(snapshot: RunnerSnapshot): void;
@@ -29,17 +29,27 @@ export function createRunnerGameConfig(
   initialSession: RunnerActiveSession | null = null,
   visualMode: RunnerVisualMode = 'calm',
 ): Phaser.Types.Core.GameConfig {
+  const pixelRatio = parent.ownerDocument.defaultView?.devicePixelRatio ?? 1;
+  const density = getRunnerRenderDensity(parent.clientWidth, parent.clientHeight, pixelRatio);
   return {
     type: Phaser.AUTO,
     parent,
-    width: RUNNER_VIEWPORT.width,
-    height: RUNNER_VIEWPORT.height,
+    width: RUNNER_VIEWPORT.width * density,
+    height: RUNNER_VIEWPORT.height * density,
     backgroundColor: '#10152d',
     pixelArt: false,
     antialias: true,
     roundPixels: false,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    physics: { default: 'arcade', arcade: { gravity: { x: 0, y: RUNNER_CONFIG.gravityY }, debug: false } },
+    physics: {
+      default: 'arcade',
+      arcade: {
+        width: RUNNER_VIEWPORT.width,
+        height: RUNNER_VIEWPORT.height,
+        gravity: { x: 0, y: RUNNER_CONFIG.gravityY },
+        debug: false,
+      },
+    },
     scene: [RunnerScene],
     callbacks: {
       preBoot: (game) => {

@@ -1,8 +1,5 @@
 export const RUNNER_CONFIG = Object.freeze({
   countdownMs: 3_000,
-  initialTimerMs: 90_000,
-  maxTimerMs: 120_000,
-  timePickupMs: 3_000,
   storySpeedBoostMs: 3_000,
   storySpeedBoostRatio: 0.15,
   giantSpeedMultiplier: 2.5,
@@ -12,9 +9,9 @@ export const RUNNER_CONFIG = Object.freeze({
   storyLivesPerStage: 3,
   endlessLivesPerRun: 3,
   storyHitProtectionMs: 800,
+  hiyoriGuardEffectMs: 700,
   storyVictoryHoldMs: 800,
   storyDefeatHoldMs: 1_000,
-  gateBonusMs: 20_000,
   gateSpeedBonusRatio: 0.05,
   firstPitDistanceMeters: 850,
   pitSpacingMeters: 1_750,
@@ -23,7 +20,6 @@ export const RUNNER_CONFIG = Object.freeze({
   endlessWidePitFirstDistanceMeters: 8_600,
   endlessWidePitSpacingMeters: 6_000,
   storyWidePitWidthMeters: 130,
-  tutorialPitWarningLeadMeters: 250,
   pitHazardClearanceMeters: 200,
   gateClearanceMeters: 200,
   tutorialEndMeters: 1_000,
@@ -80,23 +76,9 @@ export const RUNNER_CONFIG = Object.freeze({
   // Keep above a single-jump apex (98px), but leave a ~325ms second-jump timing window.
   doubleJumpBarrierHeightPx: 142,
   metersPerWorldUnit: 1 / 3,
-  collisionPenaltyMs: 5_000,
-  endlessCollisionPenaltyTiers: [
-    { maxDistanceMeters: 2_000, penaltyMs: 5_000 },
-    { maxDistanceMeters: 4_000, penaltyMs: 7_000 },
-    { maxDistanceMeters: 6_000, penaltyMs: 9_000 },
-    { maxDistanceMeters: 8_000, penaltyMs: 11_000 },
-    { maxDistanceMeters: null, penaltyMs: 13_000 },
-  ],
   staggerMs: 1_200,
   protectionMs: 1_200,
 } as const);
-
-export function getEndlessCollisionPenaltyMs(distanceMeters: number): number {
-  const tier = RUNNER_CONFIG.endlessCollisionPenaltyTiers.find(({ maxDistanceMeters }) =>
-    maxDistanceMeters === null || distanceMeters < maxDistanceMeters);
-  return tier?.penaltyMs ?? RUNNER_CONFIG.collisionPenaltyMs;
-}
 
 export const RUNNER_GATE_DISTANCES_M = Object.freeze([2_000, 4_000, 6_000, 8_000, 10_000] as const);
 export const ENDLESS_GATE_INTERVAL_METERS = 2_000;

@@ -1,6 +1,6 @@
 ﻿import { CosmosClient, type Container, type FeedOptions, type OperationInput, type SqlQuerySpec } from '@azure/cosmos';
 import { DefaultAzureCredential } from '@azure/identity';
-import type { ProfileDocument, RunDocument, LeaderboardBestDocument } from '../shared/contracts.js';
+import { CHARACTER_IDS, type ProfileDocument, type RunDocument, type LeaderboardBestDocument } from '../shared/contracts.js';
 import { ApiException } from '../shared/errors.js';
 import { createDefaultProfile } from '../domain/profileDefaults.js';
 
@@ -53,7 +53,9 @@ export class CosmosRepository implements RunnerRepository {
   async getProfile(playerId: string): Promise<Versioned<ProfileDocument> | null> {
     try {
       const response = await container().item('profile', playerId).read<ProfileDocument>();
-      return response.resource ? { value: response.resource, etag: response.etag ?? '' } : null;
+      if (!response.resource) return null;
+      const profile = { ...response.resource.profile, unlockedCharacterIds: [...CHARACTER_IDS] };
+      return { value: { ...response.resource, profile }, etag: response.etag ?? '' };
     } catch (error) { if (notFound(error)) return null; throw error; }
   }
   async ensureProfile(playerId: string): Promise<Versioned<ProfileDocument>> {

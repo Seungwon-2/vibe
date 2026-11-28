@@ -513,7 +513,6 @@ function App(): React.JSX.Element {
   if (screen === 'character-select') {
     return (
       <CharacterSelect selectedCharacterId={selectedCharacterId}
-        profile={profile}
         onShop={() => openShop('character-select')}
         onConfirm={(characterId) => {
           setSelectedCharacterId(characterId);

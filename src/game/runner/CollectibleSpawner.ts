@@ -9,6 +9,7 @@ import { getDenseWaveSchedule, getHazardDistance, getPatternForDistance, getPatt
   METERS_PER_WORLD_UNIT } from './hazardPatterns';
 import { RUNNER_GROUND_Y, RUNNER_PLAYER_X } from './RunnerPlayer';
 import { getBiomeById, getBiomeForDistance, type RunnerBiomeDefinition } from '../visuals/runnerBiomes';
+import { drawRunnerCoin } from '../visuals/runnerCoins';
 import { getStoryStage } from './storyConfig';
 import { getStoryHazardSchedule } from './storyCourses';
 import { drawRunnerGate, drawRunnerGoal } from '../visuals/runnerCourseObjects';
@@ -42,9 +43,11 @@ const COIN_MOTIF_BY_BIOME = Object.freeze({
 } as const satisfies Readonly<Record<StoryStageId, CoinMotifId>>);
 
 function getEndlessCoinMotifBiome(distanceMeters: number): StoryStageId {
-  const { id } = getBiomeForDistance(distanceMeters);
-  // Preserve coin positions and checkpoint cursors in runs saved before the new scenery.
-  return id === 'starlight-rainbow' ? 'cloud-skyway' : id;
+  // Keep formation geometry and saved pickup cursors stable when scenery transitions move.
+  if (distanceMeters < 2_000) return 'dawn-city';
+  if (distanceMeters < 4_000) return 'moonlit-forest';
+  if (distanceMeters < 6_000) return 'crystal-mine';
+  return 'cloud-skyway';
 }
 
 /** Stable normalized outlines used to lay out collectible coin formations. */
@@ -92,36 +95,7 @@ export function drawPickupArt(
 ): void {
   const { palette: p } = biome;
   if (kind === 'coin') {
-    // Shared gold material separates currency from scenery and powers.
-    // Static highlights avoid shimmer; radius and sensor are unchanged.
-    art.fillStyle(0xe3a631).fillCircle(0, 0, 11);
-    art.lineStyle(2, 0x65451f, 1).strokeCircle(0, 0, 11);
-    art.fillStyle(0xffdb70).fillCircle(-1, -1, 8);
-    art.lineStyle(1, 0xb57a23, 1).strokeCircle(0, 0, 7);
-    art.lineStyle(2, 0xfff5cb, 1).lineBetween(-6, -6, -3, -8);
-    art.lineStyle(1.5, 0x65451f, 1);
-    switch (biome.id) {
-      case 'dawn-city':
-        art.lineBetween(-4, 2, 4, 2).lineBetween(-2, -1, 0, -4).lineBetween(0, -4, 2, -1);
-        break;
-      case 'moonlit-forest':
-        art.fillStyle(0x96601f).fillEllipse(0, 0, 8, 5);
-        art.lineStyle(1, 0xfff5cb).lineBetween(-3, 2, 3, -2);
-        break;
-      case 'crystal-mine':
-        art.fillStyle(0x96601f).fillTriangle(-4, 3, 0, -4, 4, 3);
-        art.fillStyle(0xffedaa).fillTriangle(-1, 2, 0, -2, 2, 2);
-        break;
-      case 'cloud-skyway':
-        art.fillStyle(0x96601f).fillTriangle(-1, -4, 1, -1, 0, 0)
-          .fillTriangle(4, -1, 1, 1, 0, 0).fillTriangle(1, 4, -1, 1, 0, 0)
-          .fillTriangle(-4, 1, -1, -1, 0, 0);
-        break;
-      case 'starlight-rainbow':
-        art.lineBetween(-4, 2, 0, -4).lineBetween(0, -4, 4, 2).lineBetween(4, 2, -4, 2)
-          .lineBetween(-2, 2, 0, 5).lineBetween(0, 5, 2, 2);
-        break;
-    }
+    drawRunnerCoin(art, biome.id);
     return;
   }
 
@@ -701,7 +675,7 @@ type ActivePickup = {
   sparkle: Phaser.GameObjects.Graphics | null;
 };
 
-type GateArt = { distanceMeters: number; art: Phaser.GameObjects.Graphics; label?: Phaser.GameObjects.Text };
+type GateArt = { distanceMeters: number; art: Phaser.GameObjects.Graphics };
 type GoalArt = { distanceMeters: number; art: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text };
 
 export class CollectibleSpawner {
@@ -841,10 +815,8 @@ export class CollectibleSpawner {
     for (const gate of [...this.gates]) {
       const x = this.screenX(gate.distanceMeters, snapshot.distanceMeters);
       gate.art.setPosition(x, RUNNER_GROUND_Y);
-      gate.label?.setPosition(x, RUNNER_GROUND_Y - 190);
       if (x < -30) {
         gate.art.destroy();
-        gate.label?.destroy();
         this.gates = this.gates.filter((item) => item !== gate);
         this.createdGates.delete(gate.distanceMeters);
       }
@@ -985,15 +957,9 @@ export class CollectibleSpawner {
 
   private spawnGate(distanceMeters: number): void {
     const biome = this.activeStoryBiome ?? getBiomeForDistance(distanceMeters);
-    const { palette, landmark } = biome;
     const art = this.scene.add.graphics().setDepth(-5);
     drawRunnerGate(art, biome);
-    const label = biome.hideGateTooltip ? undefined : this.scene.add.text(0, 0, `${landmark} · ${distanceMeters.toLocaleString()}m`, {
-      color: `#${palette.hazardContrast.toString(16).padStart(6, '0')}`,
-      fontSize: '15px', fontFamily: 'monospace', backgroundColor: '#fffffff0',
-      padding: { x: 5, y: 3 },
-    }).setOrigin(0.5).setDepth(5);
-    this.gates.push({ distanceMeters, art, label });
+    this.gates.push({ distanceMeters, art });
   }
 
   private restoreGoal(distanceMeters: number, storyStage: ReturnType<typeof getStoryStage> | null): void {
@@ -1011,7 +977,7 @@ export class CollectibleSpawner {
 
   destroy(): void {
     for (const pickup of [...this.active]) this.removePickup(pickup);
-    for (const gate of this.gates) { gate.art.destroy(); gate.label?.destroy(); }
+    for (const gate of this.gates) gate.art.destroy();
     this.gates = [];
     this.goal?.art.destroy();
     this.goal?.label.destroy();

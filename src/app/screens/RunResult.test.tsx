@@ -23,7 +23,7 @@ describe('RunResult', () => {
     expect(screen.getByText('1,234m')).toBeInTheDocument();
     expect(screen.getByText('6')).toBeInTheDocument();
     expect(screen.getByTestId('character-preview-hanayo-hiyori')).toHaveAttribute('data-animation', 'victory');
-    expect(screen.getByTestId('character-preview-hanayo-hiyori')).toHaveAttribute('data-frame', 'hanayo-hiyori:quality:victory:1');
+    expect(screen.getByTestId('character-preview-hanayo-hiyori')).toHaveAttribute('data-frame', 'hanayo-hiyori:detail:victory-01');
     expect(screen.getByTestId('character-preview-hanayo-hiyori').closest('.result-character__stage')
       ?.querySelectorAll('img')).toHaveLength(1);
     expect(screen.getByTestId('result-character-badge')).toHaveTextContent('NEW PERSONAL BEST');
@@ -84,7 +84,7 @@ describe('RunResult', () => {
 
   it('shows safe achievement labels once each without exposing unknown ids', () => {
     render(<RunResult result={result} outcome="completed" bestDistanceMeters={1234}
-      settlement={{ depositedCoins: 0, newlyUnlockedStageId: null, newlyUnlockedCharacterId: null,
+      settlement={{ depositedCoins: 0, newlyUnlockedStageId: null,
         newlyClaimedCosmeticIds: [], challenges: [], profile: {
           version: 1, walletCoins: 0, unlockedCharacterIds: [], unlockedStageIds: [], clearedStageIds: [],
           completedChallengeKeys: [], achievementProgress: {}, unlockedAchievementIds: [], unlockedCosmeticIds: [],

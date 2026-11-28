@@ -19,14 +19,14 @@ export function ModeSelect({ onSelect, onBack }: ModeSelectProps): React.JSX.Ele
             <span className="mode-option__art" aria-hidden="true"><span className="mode-option__icon">∞</span><span className="mode-option__art-label">DISTANCE RUN</span></span>
             <span className="mode-option__eyebrow">기록에 도전</span>
             <strong>끝없는 달리기</strong>
-            <span className="mode-option__description">90초 동안 코인을 모으며 최고 기록을 갱신해 보세요.</span>
-            <span className="mode-option__details"><span>⏱ 90초</span><span>🏅 거리 · 코인 랭킹</span><b aria-hidden="true">시작하기 →</b></span>
+            <span className="mode-option__description">시간 제한 없이 장애물과 낭떠러지를 피해 최대한 멀리 달려 보세요.</span>
+            <span className="mode-option__details"><span>♥♥♥ 생명</span><span>🏅 거리 · 코인 랭킹</span><b aria-hidden="true">시작하기 →</b></span>
           </button>
           <button className="mode-option mode-option--story" type="button" onClick={() => onSelect('story')}>
             <span className="mode-option__art" aria-hidden="true"><span className="mode-option__icon">✦</span><span className="mode-option__art-label">FOUR WORLDS</span></span>
             <span className="mode-option__eyebrow">코스를 완주</span>
             <strong>스토리 스테이지</strong>
-            <span className="mode-option__description">네 가지 테마를 달리고 새 러너와 꾸미기를 해금하세요.</span>
+            <span className="mode-option__description">네 가지 테마를 달리고 꾸미기 보상을 해금하세요.</span>
             <span className="mode-option__details"><span>♥♥♥ 스테이지 생명</span><span>🏁 4개 코스</span><b aria-hidden="true">여정 선택 →</b></span>
           </button>
           <button className="mode-option mode-option--squad" type="button" onClick={() => onSelect('squad')}>

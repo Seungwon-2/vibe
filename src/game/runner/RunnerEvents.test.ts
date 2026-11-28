@@ -61,8 +61,8 @@ describe('runner event bridge', () => {
       coins: 2, durationMs: 3000, finishedAtIso: '2026-10-26T00:00:03.000Z', finishReason: 'timeout' as const };
     bridge.pickup('coin-a', 'coin', 0);
     bridge.pickup('coin-a', 'coin', 0);
-    bridge.gate('gate-2000', 20_000);
-    bridge.gate('gate-2000', 20_000);
+    bridge.gate('gate-2000');
+    bridge.gate('gate-2000');
     bridge.finish(result, 'personal-best');
     bridge.finish(result, 'completed');
     expect(events.map((event) => event.type)).toEqual(['pickup', 'gate', 'run-finished']);
@@ -71,16 +71,14 @@ describe('runner event bridge', () => {
     expect(events[2]).toMatchObject({ type: 'run-finished', outcome: 'personal-best' });
   });
 
-  it('reports the actual capped gate bonus from the simulation', () => {
-    const awards: number[] = [];
+  it('reports the gate once when the simulation applies its speed increase', () => {
+    const gates: string[] = [];
     const state = { ...startRunner(createRunnerSnapshot('player-default')),
-      distanceMeters: 1990, worldDistance: 5970, remainingMs: 119_900 };
-    const next = advanceRunner(state, 200, (_id, awardedMs) => awards.push(awardedMs));
+      distanceMeters: 1990, worldDistance: 5970 };
+    const next = advanceRunner(state, 200, (id) => gates.push(id));
     expect(next.state.passedGateIds).toEqual(['gate-2000']);
-    expect(awards).toHaveLength(1);
-    expect(awards[0]).toBeGreaterThan(0);
-    expect(awards[0]).toBeLessThan(20_000);
-    expect(next.state.remainingMs).toBeLessThanOrEqual(120_000);
+    expect(gates).toEqual(['gate-2000']);
+    expect(next.state.speedUnitsPerSecond).toBeGreaterThan(state.speedUnitsPerSecond);
   });
 
   it('reports the remaining Hiyori guard charges and trigger kind', () => {

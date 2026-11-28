@@ -1,10 +1,10 @@
-﻿import type { PlayerProfileDto } from '../shared/contracts.js';
+﻿import { CHARACTER_IDS, type PlayerProfileDto } from '../shared/contracts.js';
 
 export function createDefaultProfile(): PlayerProfileDto {
   return {
     version: 1,
     walletCoins: 0,
-    unlockedCharacterIds: ['player-default', 'hanayo-hiyori', 'tokino-mary'],
+    unlockedCharacterIds: [...CHARACTER_IDS],
     unlockedStageIds: ['dawn-city'],
     clearedStageIds: [],
     completedChallengeKeys: [],

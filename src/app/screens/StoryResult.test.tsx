@@ -34,7 +34,7 @@ describe('StoryResult', () => {
     render(<StoryResult
       result={{ characterId: 'player-default', mode: 'story', storyStageId: 'dawn-city', distanceMeters: 2500,
         coins: 20, durationMs: 30_000, finishedAtIso: '2026-11-12T00:00:00.000Z', finishReason: 'stage-complete', completedStage: true }}
-      settlement={{ depositedCoins: 20, newlyUnlockedStageId: null, newlyUnlockedCharacterId: null,
+      settlement={{ depositedCoins: 20, newlyUnlockedStageId: null,
         newlyClaimedCosmeticIds: [], challenges: [], profile: {
           version: 1, walletCoins: 20, unlockedCharacterIds: [], unlockedStageIds: [], clearedStageIds: [],
           completedChallengeKeys: [], achievementProgress: {}, unlockedAchievementIds: [], unlockedCosmeticIds: [],

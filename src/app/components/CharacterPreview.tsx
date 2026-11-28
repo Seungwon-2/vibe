@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
+import { getCharacterDetailAnimations } from '../../game/characters/characterDetailMotion';
 import type { CharacterAnimationName, CharacterDefinition } from '../../game/characters/characterTypes';
 
 export type CharacterPreviewProps = {
@@ -14,6 +15,7 @@ type SpriteStyle = CSSProperties & { '--preview-scale': string };
 
 const PREVIEW_CONTENT_HEIGHT = 136;
 const PREVIEW_BASELINE = 91;
+const PREVIEW_FRAME_SIZE = 96;
 
 const CONTENT_HEIGHT: Readonly<Record<CharacterDefinition['id'], number>> = {
   'player-default': 70.5,
@@ -27,12 +29,12 @@ export function CharacterPreview({ character, selected, animation, loop = true, 
   const animationName = animation ?? (variant === 'showcase' ? 'run'
     : variant === 'roster' ? 'idle'
       : selected ? 'run' : character.id === 'player-default' ? 'victory' : 'idle');
-  const frames = character.qualityAnimations[animationName];
+  const detail = getCharacterDetailAnimations(character.id);
+  const frames = detail[animationName] ?? character.qualityAnimations[animationName];
   const animationKey = `${character.id}:${animationName}`;
   const [playhead, setPlayhead] = useState({ animationKey, frameIndex: 0 });
   const frameIndex = playhead.animationKey === animationKey ? playhead.frameIndex : 0;
   const frame = frames[Math.min(frameIndex, frames.length - 1)];
-  const frameScale = character.qualityScale;
   const previewScaleStyle: SpriteStyle = {
     '--preview-scale': `${PREVIEW_CONTENT_HEIGHT / CONTENT_HEIGHT[character.id]}`,
   };
@@ -71,10 +73,7 @@ export function CharacterPreview({ character, selected, animation, loop = true, 
           alt=""
           draggable={false}
           style={{
-            width: character.qualityFrameSize * frameScale,
-            height: character.qualityFrameSize * frameScale,
-            left: 0,
-            top: PREVIEW_BASELINE - character.qualityPivotY * frameScale,
+            top: `${(PREVIEW_BASELINE - character.qualityPivotY * character.qualityScale) / PREVIEW_FRAME_SIZE * 100}%`,
           }}
         />
       </span>

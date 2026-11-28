@@ -87,7 +87,7 @@ describe('RunnerSimulation', () => {
   it('starts after a separate countdown and advances only active running time', () => {
     const initial = createRunnerSnapshot('player-default', EPOCH);
     expect(initial).toMatchObject({
-      phase: 'countdown', remainingMs: 90_000, distanceMeters: 0,
+      phase: 'countdown', distanceMeters: 0,
       speedUnitsPerSecond: 317.625, biomeId: 'dawn-city',
     });
     expect(RUNNER_CONFIG.countdownMs).toBe(3_000);
@@ -96,7 +96,6 @@ describe('RunnerSimulation', () => {
     const started = startRunner(initial);
     const afterSecond = advanceRunner(started, 1_000).state;
     expect(afterSecond.elapsedMs).toBe(1_000);
-    expect(afterSecond.remainingMs).toBe(89_000);
     expect(afterSecond.distanceMeters).toBeCloseTo(106.05, 1);
     expect(afterSecond.worldDistance * RUNNER_CONFIG.metersPerWorldUnit)
       .toBeCloseTo(afterSecond.distanceMeters, 8);
@@ -108,45 +107,40 @@ describe('RunnerSimulation', () => {
     expect(startRunner(afterSecond)).toBe(afterSecond);
   });
 
-  it('gives Endless three lives and escalates collision time penalties by distance', () => {
+  it('costs one life per unprotected Endless hit at every distance', () => {
     const initial = running();
     expect(initial.livesRemaining).toBe(RUNNER_CONFIG.endlessLivesPerRun);
-    const tiers = [
-      [0, 5_000], [1_999, 5_000], [2_000, 7_000], [3_999, 7_000], [4_000, 9_000],
-      [6_000, 11_000], [8_000, 13_000],
-    ] as const;
-    for (const [distanceMeters, penaltyMs] of tiers) {
+    for (const distanceMeters of [0, 2_000, 4_000, 6_000, 8_000, 18_000]) {
       const hit = applyCollision({ ...initial, distanceMeters });
-      expect(hit.remainingMs).toBe(initial.remainingMs - penaltyMs);
       expect(hit.livesRemaining).toBe(2);
       expect(hit.hitsTaken).toBe(1);
     }
   });
 
-  it('ends Endless after the third unprotected collision regardless of remaining time', () => {
+  it('ends Endless after the third unprotected collision', () => {
     let state = running();
     state = applyCollision(state);
-    expect(state).toMatchObject({ phase: 'running', livesRemaining: 2, remainingMs: 85_000 });
+    expect(state).toMatchObject({ phase: 'running', livesRemaining: 2 });
     state = applyCollision({ ...state, protectionRemainingMs: 0 });
-    expect(state).toMatchObject({ phase: 'running', livesRemaining: 1, remainingMs: 80_000 });
+    expect(state).toMatchObject({ phase: 'running', livesRemaining: 1 });
     state = applyCollision({ ...state, protectionRemainingMs: 0 });
-    expect(state).toMatchObject({ phase: 'finished', livesRemaining: 0, finishReason: 'lives-exhausted', remainingMs: 0 });
+    expect(state).toMatchObject({ phase: 'finished', livesRemaining: 0, finishReason: 'lives-exhausted' });
   });
 
-  it('crosses five gates once, changes biome at the first three, and adds speed per gate', () => {
+  it('awards speed at the first gate while staying in the longer opening biome', () => {
     expect(RUNNER_GATE_DISTANCES_M).toEqual([2_000, 4_000, 6_000, 8_000, 10_000]);
     expect(RUNNER_CONFIG.gateSpeedBonusRatio).toBe(0.05);
     const first = advanceRunner(running(), 30_000).state;
     expect(first.distanceMeters).toBeGreaterThan(2_000);
     expect(first.passedGateIds).toEqual(['gate-2000']);
-    expect(first.biomeId).toBe('moonlit-forest');
+    expect(first.biomeId).toBe('dawn-city');
     expect(first.speedUnitsPerSecond).toBeGreaterThan(302.5);
 
     const afterRamp = advanceRunner(first, 60_000).state;
     expect(afterRamp.elapsedMs).toBe(90_000);
     expect(afterRamp.speedUnitsPerSecond).toBeGreaterThan(393.25);
     expect(afterRamp.passedGateIds.length).toBeGreaterThanOrEqual(3);
-    expect(afterRamp.remainingMs).toBeGreaterThan(0);
+    expect(afterRamp.phase).toBe('running');
 
     const fiveGates = { ...afterRamp, elapsedMs: 90_000,
       passedGateIds: ['gate-2000', 'gate-4000', 'gate-6000', 'gate-8000', 'gate-10000'] as const };
@@ -169,15 +163,13 @@ describe('RunnerSimulation', () => {
     expect(new Set(oneStep.state.passedGateIds).size).toBe(oneStep.state.passedGateIds.length);
     expect(chunks.passedGateIds).toEqual(oneStep.state.passedGateIds);
     expect(chunks.distanceMeters).toBeCloseTo(oneStep.state.distanceMeters, 6);
-    expect(chunks.remainingMs).toBeCloseTo(oneStep.state.remainingMs, 6);
     expect(chunks.elapsedMs).toBeCloseTo(oneStep.state.elapsedMs, 8);
     expect(oneStep.result).toBeNull();
 
     const passedThrough12k = Array.from({ length: 6 }, (_, index): `gate-${number}` =>
       `gate-${(index + 1) * 2_000}`);
     const atRepeatableGate = pauseRunner({ ...oneStep.state, distanceMeters: 12_000,
-      worldDistance: 12_000 / RUNNER_CONFIG.metersPerWorldUnit, passedGateIds: passedThrough12k,
-      remainingMs: 100_000 });
+      worldDistance: 12_000 / RUNNER_CONFIG.metersPerWorldUnit, passedGateIds: passedThrough12k });
     const gateAwards: string[] = [];
     const afterResume = advanceRunner(resumeRunner(atRepeatableGate), 30_000,
       (gateId) => gateAwards.push(gateId)).state;
@@ -187,13 +179,12 @@ describe('RunnerSimulation', () => {
     expect(gateAwards.filter((id) => id === 'gate-14000')).toHaveLength(1);
   });
 
-  it('keeps Endless time recovery at gates and preserves Story time pickup speed', () => {
+  it('keeps clock pickups exclusive to Story and preserves their speed effect', () => {
     const rin = running();
     const rinTime = collectPickup(rin, { id: 'time-a', kind: 'time' });
     expect(rinTime).toBe(rin);
     const withCoin = collectPickup(rinTime, { id: 'coin-a', kind: 'coin' });
     expect(withCoin.coins).toBe(1);
-    expect(withCoin.remainingMs).toBe(90_000);
     expect(rin.coins).toBe(0);
 
     const storyTime = collectPickup(storyRunning(), { id: 'story-time', kind: 'time' });
@@ -245,7 +236,7 @@ describe('RunnerSimulation', () => {
   it('activates and refreshes giant for six seconds without changing score or timer', () => {
     const initial = running();
     const giant = collectPickup(initial, { id: 'giant-0', kind: 'giant' });
-    expect(giant).toMatchObject({ giantRemainingMs: 6_000, remainingMs: 90_000, coins: 0 });
+    expect(giant).toMatchObject({ giantRemainingMs: 6_000, coins: 0 });
     expect(collectPickup(giant, { id: 'giant-0', kind: 'giant' })).toBe(giant);
     const halfway = advanceRunner(giant, 1_500).state;
     expect(halfway.giantRemainingMs).toBe(4_500);
@@ -279,12 +270,12 @@ describe('RunnerSimulation', () => {
     );
   });
 
-  it('keeps standard collision penalties for non-guard characters', () => {
+  it('keeps collision stagger and temporary protection for non-guard characters', () => {
     const rin = running();
     const mary = running('tokino-mary');
-    expect(applyCollision(rin).remainingMs).toBe(85_000);
+    expect(applyCollision(rin).livesRemaining).toBe(2);
     const firstHit = applyCollision(mary);
-    expect(firstHit.remainingMs).toBe(85_000);
+    expect(firstHit.livesRemaining).toBe(2);
     expect(firstHit.staggerRemainingMs).toBe(1_200);
     expect(firstHit.protectionRemainingMs).toBe(1_200);
     expect(applyCollision(firstHit)).toBe(firstHit);
@@ -293,10 +284,9 @@ describe('RunnerSimulation', () => {
     const recovered = advanceRunner(firstHit, 1_200).state;
     expect(recovered.protectionRemainingMs).toBe(0);
     expect(recovered.staggerRemainingMs).toBe(0);
-    expect(applyCollision(recovered).remainingMs).toBe(recovered.remainingMs - 5_000);
-    const fatal = applyCollision({ ...rin, remainingMs: 2_000 });
+    expect(applyCollision(recovered).livesRemaining).toBe(1);
+    const fatal = applyCollision({ ...rin, livesRemaining: 1 });
     expect(fatal.phase).toBe('finished');
-    expect(fatal.remainingMs).toBe(0);
     expect(fatal.finishedAtElapsedMs).toBe(0);
   });
 
@@ -311,30 +301,29 @@ describe('RunnerSimulation', () => {
     expect(initial.passiveChargesRemaining).toBe(2);
     const collisionRescue = applyCollision(initial);
     expect(collisionRescue).toMatchObject({
-      remainingMs: initial.remainingMs, staggerRemainingMs: 0, protectionRemainingMs: 1_200,
+      staggerRemainingMs: 0, protectionRemainingMs: 1_200,
       passiveChargesRemaining: 1, passiveEffectRemainingMs: 700,
       livesRemaining: initial.livesRemaining, hitsTaken: initial.hitsTaken,
     });
     const effectHalfway = advanceRunner(collisionRescue, 300).state;
-    expect(effectHalfway.remainingMs).toBe(initial.remainingMs - 300);
     expect(effectHalfway.distanceMeters).toBeGreaterThan(initial.distanceMeters);
     expect(effectHalfway.passiveEffectRemainingMs).toBe(400);
 
     const pitRescue = applyPitFall(collisionRescue);
     expect(pitRescue.blockedByPassive).toBe(true);
     expect(pitRescue.state).toMatchObject({
-      phase: 'running', remainingMs: initial.remainingMs, distanceMeters: initial.distanceMeters,
+      phase: 'running', distanceMeters: initial.distanceMeters,
       passiveChargesRemaining: 0, passiveEffectRemainingMs: 700,
       livesRemaining: initial.livesRemaining, hitsTaken: initial.hitsTaken,
     });
 
     const afterProtection = advanceRunner(pitRescue.state, RUNNER_CONFIG.protectionMs).state;
     const thirdCollision = applyCollision(afterProtection);
-    expect(thirdCollision.remainingMs).toBe(afterProtection.remainingMs - RUNNER_CONFIG.collisionPenaltyMs);
+    expect(thirdCollision.livesRemaining).toBe(2);
     expect(thirdCollision.staggerRemainingMs).toBe(RUNNER_CONFIG.staggerMs);
     const fatalPit = applyPitFall(pitRescue.state);
     expect(fatalPit.blockedByPassive).toBe(false);
-    expect(fatalPit.state).toMatchObject({ phase: 'finished', finishReason: 'pit', remainingMs: 0 });
+    expect(fatalPit.state).toMatchObject({ phase: 'finished', finishReason: 'pit' });
   });
 
   it("lets Toa's opening slide guard cancel one hit and enforces its 20-second cooldown", () => {
@@ -344,7 +333,6 @@ describe('RunnerSimulation', () => {
 
     const guarded = applyCollision(sliding, true);
     expect(guarded).toMatchObject({
-      remainingMs: initial.remainingMs,
       livesRemaining: initial.livesRemaining,
       hitsTaken: initial.hitsTaken,
       slideGuardRemainingMs: 0,
@@ -360,11 +348,11 @@ describe('RunnerSimulation', () => {
     expect(beginRunnerSlide(ready).slideGuardRemainingMs).toBe(250);
   });
 
-  it('freezes map distance for 1.2s after a hit while the timer continues', () => {
+  it('freezes map distance for 1.2s after a hit while recording elapsed time', () => {
     const hit = applyCollision(running());
     const halfway = advanceRunner(hit, 600).state;
     expect(halfway.distanceMeters).toBe(hit.distanceMeters);
-    expect(halfway.remainingMs).toBe(84_400);
+    expect(halfway.elapsedMs).toBe(600);
     expect(halfway.staggerRemainingMs).toBe(600);
     const recovered = advanceRunner(halfway, 600).state;
     expect(recovered.distanceMeters).toBe(hit.distanceMeters);
@@ -374,33 +362,20 @@ describe('RunnerSimulation', () => {
     expect(moving.distanceMeters).toBeGreaterThan(hit.distanceMeters);
     expect(advanceRunner(hit, 1_300).state.distanceMeters).toBeCloseTo(moving.distanceMeters, 7);
 
-    const nearlyExpired = { ...hit, remainingMs: 100 };
-    const expiredDuringFreeze = advanceRunner(nearlyExpired, 1_000);
-    expect(expiredDuringFreeze.state.phase).toBe('finished');
-    expect(expiredDuringFreeze.state.distanceMeters).toBe(hit.distanceMeters);
-    expect(expiredDuringFreeze.result).not.toBeNull();
   });
 
-  it('awards every gate reached while bonus time keeps the run active', () => {
+  it('continues after the former time limit and accelerates at each gate reached', () => {
     const nearGate = {
-      ...running(), distanceMeters: 1_990, worldDistance: 1_990 * 3, remainingMs: 500,
+      ...running(), elapsedMs: 90_000, distanceMeters: 1_990, worldDistance: 1_990 * 3,
     };
     const advanced = advanceRunner(nearGate, 30_000);
-    expect(advanced.state.passedGateIds).toEqual(['gate-2000', 'gate-4000']);
+    expect(advanced.state.passedGateIds).toEqual(['gate-2000', 'gate-4000', 'gate-6000']);
     expect(advanced.state.phase).toBe('running');
-    expect(advanced.state.elapsedMs).toBe(30_000);
+    expect(advanced.state.elapsedMs).toBeCloseTo(120_000, 7);
     expect(advanced.state.distanceMeters).toBeGreaterThan(4_000);
 
-    const allGatesPassed = {
-      ...running(), distanceMeters: 1_900, worldDistance: 1_900 * 3, remainingMs: 500,
-      passedGateIds: RUNNER_GATE_DISTANCES_M.map((distance) => `gate-${distance}` as const),
-    };
-    const atTimeout = advanceRunner(allGatesPassed, 500);
-    const overshot = advanceRunner(allGatesPassed, 30_000);
-    expect(overshot.state.phase).toBe('finished');
-    expect(overshot.state.remainingMs).toBe(0);
-    expect(overshot.state.elapsedMs).toBe(500);
-    expect(overshot.state.distanceMeters).toBeCloseTo(atTimeout.state.distanceMeters, 8);
+    expect(advanced.state.speedUnitsPerSecond).toBeGreaterThan(RUNNER_CONFIG.maxSpeedUnitsPerSecond);
+    expect(advanced.result).toBeNull();
   });
 
   it('keeps final results stable and rounds meters only at the result boundary', () => {
@@ -408,7 +383,7 @@ describe('RunnerSimulation', () => {
     const finished = finishRunner(state, new Date('2026-10-26T01:00:00.000Z'));
     expect(finished.result).toMatchObject({
       characterId: 'player-default', distanceMeters: 13, coins: 4,
-      durationMs: 0, finishedAtIso: '2026-10-26T01:00:00.000Z', finishReason: 'timeout',
+      durationMs: 0, finishedAtIso: '2026-10-26T01:00:00.000Z', finishReason: 'lives-exhausted',
     });
     expect(finishRunner(finished.state).result).toEqual(finished.result);
     expect(finishRunner(state, undefined, 'pit').result.finishReason).toBe('pit');

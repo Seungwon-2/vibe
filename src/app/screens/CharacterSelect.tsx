@@ -5,19 +5,10 @@ import { CharacterPreview } from '../components/CharacterPreview';
 import { CHARACTERS } from '../../game/characters/characterCatalog';
 import { getCharacterPassive } from '../../game/characters/characterAbilities';
 import type { CharacterId } from '../../game/characters/characterTypes';
-import type { PlayerProfile } from '../../services/PlayerProfile';
 import { getCharacterSelectFaceUrl, upcomingCharacterSilhouettes } from './characterSelectArt';
 import './CharacterSelect.css';
 
-const SELECTOR_ORDER: readonly CharacterId[] = [
-  'player-default', 'hanayo-hiyori', 'tokino-mary', 'goth-student', 'cogane-rang',
-];
-const SELECTOR_CHARACTERS = [...CHARACTERS].sort((left, right) => {
-  const leftOrder = SELECTOR_ORDER.indexOf(left.id);
-  const rightOrder = SELECTOR_ORDER.indexOf(right.id);
-  return (leftOrder < 0 ? Number.MAX_SAFE_INTEGER : leftOrder)
-    - (rightOrder < 0 ? Number.MAX_SAFE_INTEGER : rightOrder);
-});
+const SELECTOR_CHARACTERS = CHARACTERS.filter((character) => character.available);
 const upcomingSlots = upcomingCharacterSilhouettes.filter(({ id }) => !CHARACTERS.some((character) => character.id === id));
 const EMPTY_SLOTS = Array.from({ length: Math.max(0, 15 - SELECTOR_CHARACTERS.length) }, (_, index) => upcomingSlots[index]?.url);
 const COMPACT_NAMES: Partial<Record<CharacterId, string>> = {
@@ -27,24 +18,17 @@ const COMPACT_NAMES: Partial<Record<CharacterId, string>> = {
   'goth-student': '토아',
   'cogane-rang': '랑',
 };
-const UNLOCK_STAGES: Partial<Record<CharacterId, string>> = {
-  'goth-student': '수정 광산',
-  'cogane-rang': '구름 위 하늘길',
-};
 
 export type CharacterSelectProps = {
   selectedCharacterId: CharacterId;
-  profile?: PlayerProfile;
   onConfirm(characterId: CharacterId): void;
   onBack(): void;
   onShop?(): void;
 };
 
-export function CharacterSelect({ selectedCharacterId, profile, onConfirm, onBack, onShop }: CharacterSelectProps): React.JSX.Element {
+export function CharacterSelect({ selectedCharacterId, onConfirm, onBack, onShop }: CharacterSelectProps): React.JSX.Element {
   const [candidateId, setCandidateId] = useState(selectedCharacterId);
-  const selectable = SELECTOR_CHARACTERS.filter((character) => character.available &&
-    (!profile || profile.unlockedCharacterIds.includes(character.id)));
-  const selected = selectable.find(({ id }) => id === candidateId) ?? selectable[0];
+  const selected = SELECTOR_CHARACTERS.find(({ id }) => id === candidateId) ?? SELECTOR_CHARACTERS[0];
   const passive = selected ? getCharacterPassive(selected.id) : null;
 
   return (
@@ -56,21 +40,13 @@ export function CharacterSelect({ selectedCharacterId, profile, onConfirm, onBac
             <div className="selector-grid-roster" role="group" aria-label="플레이할 캐릭터"
               onKeyDown={(event) => moveGridFocus(event, 5)}>
               {SELECTOR_CHARACTERS.map((character) => {
-                const unlocked = selectable.includes(character);
                 const picked = selected?.id === character.id;
-                const unlockStage = UNLOCK_STAGES[character.id];
-                const status = character.available ? '잠김' : '준비 중';
-                const hint = character.available && unlockStage ? `${unlockStage} 완주 후 해금` : undefined;
                 return (
                   <button className="selector-grid-card" data-grid-slot type="button" key={character.id}
                     style={{ '--character-accent': character.accentColor } as CSSProperties}
-                    aria-label={unlocked ? character.displayName : `${character.displayName} ${status}`}
-                    aria-describedby={!unlocked && hint ? `unlock-${character.id}` : undefined}
-                    aria-pressed={picked} disabled={!unlocked} onClick={() => setCandidateId(character.id)}>
+                    aria-label={character.displayName} aria-pressed={picked} onClick={() => setCandidateId(character.id)}>
                     <span className="selector-grid-card-art">
                       <img src={getCharacterSelectFaceUrl(character)} alt="" draggable={false} />
-                      {!unlocked && <span className="selector-grid-lock" aria-hidden="true">{status}</span>}
-                      {!unlocked && hint && <small id={`unlock-${character.id}`} className="selector-grid-hint">{hint}</small>}
                       {picked && <span className="selector-grid-picked" aria-hidden="true">선택됨</span>}
                     </span>
                     <span className="selector-grid-name">

@@ -5,13 +5,16 @@ import { RUNNER_BIOMES } from './runnerBiomes';
 import { drawRunnerHazard } from './runnerHazards';
 
 function makeGraphics() {
+  const fillPoints = vi.fn<(points: { x: number; y: number }[], close: boolean) => unknown>();
   const graphics = {
     fillStyle: vi.fn(() => graphics), lineStyle: vi.fn(() => graphics),
     fillRoundedRect: vi.fn(() => graphics), strokeRoundedRect: vi.fn(() => graphics),
     fillRect: vi.fn(() => graphics), fillCircle: vi.fn(() => graphics),
     fillEllipse: vi.fn(() => graphics), fillTriangle: vi.fn(() => graphics),
     lineBetween: vi.fn(() => graphics),
+    fillPoints,
   };
+  fillPoints.mockReturnValue(graphics);
   return graphics;
 }
 
@@ -60,6 +63,14 @@ function expectPrimitivesInside(graphics: ReturnType<typeof makeGraphics>, width
     for (const y of [y1, y2, y3]) expect(y).toBeGreaterThanOrEqual(0);
     for (const x of [x1, x2, x3]) expect(x).toBeLessThanOrEqual(width);
     for (const y of [y1, y2, y3]) expect(y).toBeLessThanOrEqual(height);
+  }
+  for (const [points] of graphics.fillPoints.mock.calls) {
+    for (const { x, y } of points) {
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x).toBeLessThanOrEqual(width);
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(y).toBeLessThanOrEqual(height);
+    }
   }
 }
 
@@ -113,13 +124,15 @@ describe('themed hazard art', () => {
         height: kind === 'ground' ? 48 : kind === 'double-jump' ? 156 : 36,
         warningColor: '#ffffff',
       };
-      drawRunnerHazard(graphics as unknown as Phaser.GameObjects.Graphics, definition, biome);
+      drawRunnerHazard(graphics as unknown as Phaser.GameObjects.Graphics, definition, biome,
+        kind === 'overhead' ? 470 : definition.height);
       return JSON.stringify({
         rectangles: graphics.fillRect.mock.calls,
         rounded: graphics.fillRoundedRect.mock.calls,
         circles: graphics.fillCircle.mock.calls,
         ellipses: graphics.fillEllipse.mock.calls,
         triangles: graphics.fillTriangle.mock.calls,
+        polygons: graphics.fillPoints.mock.calls,
         lines: graphics.lineBetween.mock.calls,
       });
     };

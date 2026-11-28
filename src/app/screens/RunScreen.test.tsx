@@ -42,16 +42,16 @@ vi.mock('../../game/runner/RunnerGame', () => ({
         onEvent({ type: 'pickup', pickupId: 'time-1', kind: 'time', awardedMs: 3_000 });
         onEvent({ type: 'pickup', pickupId: 'time-2', kind: 'time', awardedMs: 0 });
         onEvent({ type: 'pickup', pickupId: 'giant-0', kind: 'giant', awardedMs: 0 });
-        onEvent({ type: 'gate', gateId: 'gate-2000', awardedMs: 20_000 });
+        onEvent({ type: 'gate', gateId: 'gate-2000' });
         onEvent({ type: 'hazard-hit' });
         onEvent({ type: 'pit-fall-started' });
         onEvent({ type: 'passive-triggered', passiveId: 'hiyori-guard', remainingCharges: 1, trigger: 'pit' });
       }}>play effects</button>
       <button type="button" onClick={() => {
-        onEvent({ type: 'gate', gateId: 'gate-10000', awardedMs: 20_000 });
-        onEvent({ type: 'gate', gateId: 'gate-12000', awardedMs: 20_000 });
+        onEvent({ type: 'gate', gateId: 'gate-18000' });
+        onEvent({ type: 'gate', gateId: 'gate-20000' });
       }}>cross starlight gates</button>
-      {[9_999, 10_000, 12_000].map((distanceMeters) => <button key={distanceMeters} type="button" onClick={() =>
+      {[17_999, 18_000, 20_000].map((distanceMeters) => <button key={distanceMeters} type="button" onClick={() =>
         onSnapshot({ ...startRunner(createRunnerSnapshot('player-default')), distanceMeters,
           biomeId: getBiomeForDistance(distanceMeters).id })}>reach {distanceMeters}m</button>)}
     </div>;
@@ -81,12 +81,29 @@ function renderReadyRunScreen(element: ReactElement): ReturnType<typeof render> 
 }
 
 describe('RunScreen', () => {
+  it('announces the first map and real transitions once, then dismisses the name', () => {
+    vi.useFakeTimers();
+    renderReadyRunScreen(<RunScreen {...audioProps} characterId="player-default" onFinish={vi.fn()} onExit={vi.fn()} />);
+    expect(screen.queryByText('새벽 도심')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'begin mock run' }));
+    expect(screen.getByText('새벽 도심')).toHaveAttribute('role', 'status');
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(screen.queryByText('새벽 도심')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'reach 18000m' }));
+    expect(screen.getByText('별빛 무지개길')).toHaveAttribute('role', 'status');
+    act(() => vi.advanceTimersByTime(1_500));
+    fireEvent.click(screen.getByRole('button', { name: 'reach 20000m' }));
+    act(() => vi.advanceTimersByTime(500));
+    expect(screen.queryByText('별빛 무지개길')).not.toBeInTheDocument();
+  });
+
   it('switches from Cloud Skyway to Starlight Rainbow at its entrance without restarting at the next gate', () => {
     renderReadyRunScreen(<RunScreen {...audioProps} characterId="player-default" onFinish={vi.fn()} onExit={vi.fn()} />);
     musicMock.play.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: 'reach 9999m' }));
-    fireEvent.click(screen.getByRole('button', { name: 'reach 10000m' }));
-    fireEvent.click(screen.getByRole('button', { name: 'reach 12000m' }));
+    fireEvent.click(screen.getByRole('button', { name: 'reach 17999m' }));
+    fireEvent.click(screen.getByRole('button', { name: 'reach 18000m' }));
+    fireEvent.click(screen.getByRole('button', { name: 'reach 20000m' }));
     expect(musicMock.play.mock.calls).toEqual([['cloud-skyway'], ['starlight-rainbow']]);
   });
 
@@ -124,7 +141,7 @@ describe('RunScreen', () => {
     renderReadyRunScreen(<RunScreen {...audioProps} characterId="hanayo-hiyori" onFinish={vi.fn()} onExit={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'play effects' }));
     expect(audioMock.playEffect.mock.calls).toEqual([
-      ['jump'], ['double-jump'], ['slide'], ['coin'], ['time-pickup'], ['time-pickup'], ['gate'], ['hit'], ['fall'], ['hiyori-defense'],
+      ['jump'], ['double-jump'], ['slide'], ['coin'], ['time-pickup'], ['gate'], ['hit'], ['fall'], ['hiyori-defense'],
     ]);
   });
 
@@ -279,19 +296,20 @@ describe('RunScreen', () => {
     renderReadyRunScreen(<RunScreen {...audioProps} characterId="hanayo-hiyori" onFinish={vi.fn()} onExit={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'begin mock run' }));
     fireEvent.click(screen.getByRole('button', { name: 'trigger passive' }));
-    expect(screen.getByRole('status')).toHaveTextContent('벚꽃 수호 · 낭떠러지 방어 · 남은 1회');
+    const cue = '벚꽃 수호 · 낭떠러지 방어 · 남은 1회';
+    expect(screen.getByText(cue)).toHaveAttribute('role', 'status');
     act(() => vi.advanceTimersByTime(1_199));
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.getByText(cue)).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(1));
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText(cue)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'trigger passive' }));
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.getByText(cue)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '일시정지' }));
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText(cue)).not.toBeInTheDocument();
   });
 
-  it('clears a pending passive cue timeout when the run screen unmounts', () => {
+  it('clears the map entry and passive cue timeouts when the run screen unmounts', () => {
     vi.useFakeTimers();
     const view = renderReadyRunScreen(<RunScreen {...audioProps} characterId="hanayo-hiyori" onFinish={vi.fn()} onExit={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'begin mock run' }));
@@ -299,6 +317,6 @@ describe('RunScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'trigger passive' }));
     expect(vi.getTimerCount()).toBe(timersBeforePassive + 1);
     view.unmount();
-    expect(vi.getTimerCount()).toBe(timersBeforePassive);
+    expect(vi.getTimerCount()).toBe(timersBeforePassive - 1);
   });
 });

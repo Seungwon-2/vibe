@@ -31,7 +31,7 @@ function activeEnvelope(scope: RunnerSessionScope = guest): RunnerSessionEnvelop
       storyStageId: null,
       snapshot: {
         phase: 'paused', characterId, mode: 'endless', storyStageId: null,
-        speedPickupRemainingMs: 0, elapsedMs: 1_000, remainingMs: 89_000,
+        speedPickupRemainingMs: 0, elapsedMs: 1_000,
         distanceMeters: 250, worldDistance: 250, speedUnitsPerSecond: 255,
         coins: 2, giantRemainingMs: 0, collectedPickupIds: [], passedGateIds: [],
         staggerRemainingMs: 0, protectionRemainingMs: 0, passiveChargesRemaining: 0,
@@ -147,7 +147,7 @@ describe('BrowserRunnerSessionStore', () => {
     expect(loaded.value.payload.snapshot.storyCourseRevision).toBe(storyCourseRevision);
   });
 
-  it('round-trips the real unlimited Story timer through JSON and continues after resuming', () => {
+  it('round-trips Story progress through JSON and continues after resuming', () => {
     const storage = new MemoryStorage();
     const store = new BrowserRunnerSessionStore(storage);
     const envelope = storyActiveEnvelope(accountA);
@@ -155,29 +155,29 @@ describe('BrowserRunnerSessionStore', () => {
     const active = advanceRunner(startRunner(createRunnerSnapshot('player-default', new Date(savedAt),
       { mode: 'story', storyStageId: 'dawn-city' })), 1_000).state;
     const checkpoint = { ...envelope, payload: { ...envelope.payload, snapshot: pauseRunner(active) } };
-    expect(checkpoint.payload.snapshot.remainingMs).toBe(Number.POSITIVE_INFINITY);
     expect(store.write(checkpoint)).toEqual({ ok: true, value: undefined });
-    expect(JSON.parse(storage.getItem(createRunnerSessionKey(accountA))!).payload.snapshot.remainingMs).toBeNull();
+    expect(JSON.parse(storage.getItem(createRunnerSessionKey(accountA))!).payload.snapshot).not.toHaveProperty('remainingMs');
     const loaded = store.read(accountA, new Date(savedAt));
     expect(loaded).toEqual({ ok: true, value: checkpoint });
     if (!loaded.ok || loaded.value?.kind !== 'active') throw new Error('Expected restored active Story');
     const resumed = advanceRunner(resumeRunner(loaded.value.payload.snapshot), 500);
     expect(resumed.result).toBeNull();
     expect(resumed.state.distanceMeters).toBeGreaterThan(active.distanceMeters);
-    expect(resumed.state.remainingMs).toBe(Number.POSITIVE_INFINITY);
   });
 
-  it('still rejects non-finite or null countdowns in Endless', () => {
+  it.each(['endless', 'story'] as const)('ignores the legacy timer in %s saves and continues on resume', (mode) => {
     const storage = new MemoryStorage();
     const store = new BrowserRunnerSessionStore(storage);
-    const envelope = activeEnvelope();
+    const envelope = mode === 'story' ? storyActiveEnvelope() : activeEnvelope();
     if (envelope.kind !== 'active') throw new Error('Expected active envelope');
-    expect(store.write({ ...envelope, payload: { ...envelope.payload,
-      snapshot: { ...envelope.payload.snapshot, remainingMs: Number.POSITIVE_INFINITY } } }))
-      .toEqual({ ok: false, reason: 'invalid' });
     storage.setItem(createRunnerSessionKey(guest), JSON.stringify({ ...envelope, payload: {
-      ...envelope.payload, snapshot: { ...envelope.payload.snapshot, remainingMs: null } } }));
-    expect(store.read(guest, new Date(savedAt))).toEqual({ ok: false, reason: 'invalid' });
+      ...envelope.payload, snapshot: { ...envelope.payload.snapshot, remainingMs: mode === 'story' ? null : 0 } } }));
+    const loaded = store.read(guest, new Date(savedAt));
+    expect(loaded).toEqual({ ok: true, value: envelope });
+    if (!loaded.ok || loaded.value?.kind !== 'active') throw new Error('Expected restored active session');
+    const resumed = advanceRunner(resumeRunner(loaded.value.payload.snapshot), 1_000);
+    expect(resumed.result).toBeNull();
+    expect(resumed.state.worldDistance).toBeGreaterThan(envelope.payload.snapshot.worldDistance);
   });
 
   it('rejects story checkpoints whose stage identity differs across payload and engine', () => {

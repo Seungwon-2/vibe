@@ -14,6 +14,7 @@ import { getStoryHazardSchedule } from './storyCourses';
 import { getBiomeById, getBiomeForDistance } from '../visuals/runnerBiomes';
 import { drawRunnerHazard } from '../visuals/runnerHazards';
 import { boundsCenter, getCollisionBounds, sweptAabbIntersects, type CollisionBounds } from './sweptCollision';
+import { RUNNER_SPAWN_BUFFER_PIXELS, RUNNER_VIEWPORT } from './runnerViewport';
 
 type ActiveHazard = {
   box: Phaser.GameObjects.Rectangle;
@@ -51,7 +52,8 @@ export class ObstacleSpawner {
   update(snapshot: RunnerSnapshot): void {
     if (snapshot.phase !== 'running') return;
     this.activeStoryStageId = snapshot.mode === 'story' ? snapshot.storyStageId ?? null : null;
-    const visibleLeadMeters = (960 - RUNNER_PLAYER_X) * METERS_PER_WORLD_UNIT;
+    const visibleLeadMeters = (RUNNER_VIEWPORT.width - RUNNER_PLAYER_X + RUNNER_SPAWN_BUFFER_PIXELS) *
+      METERS_PER_WORLD_UNIT;
     if (snapshot.mode === 'story' && snapshot.storyStageId) {
       const course = getStoryHazardSchedule(snapshot.storyStageId, snapshot.storyCourseRevision ?? 1);
       while (this.nextPatternIndex < course.length &&
@@ -124,6 +126,11 @@ export class ObstacleSpawner {
     }
     this.previousDistanceMeters = snapshot.distanceMeters;
     this.previousPlayerBounds = playerBounds;
+  }
+
+  isUnderOverhead(x: number): boolean {
+    return this.active.some(({ art, definition }) =>
+      definition.kind === 'overhead' && art.x <= x && x < art.x + definition.width);
   }
 
   createCheckpoint(): Pick<RunnerEngineCheckpoint,

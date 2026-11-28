@@ -6,6 +6,8 @@ import { ApiException } from './errors.js';
 const FINISH_REASONS: readonly FinishReason[] = ['timeout', 'pit', 'lives-exhausted', 'stage-complete'];
 const ISO_UTC = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/;
+const ENDLESS_GATE_INTERVAL_METERS = 2_000;
+const ENDLESS_GATE_SPEED_INCREMENT = 0.05;
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -36,8 +38,20 @@ export function validateRunSubmission(value: unknown): RunSubmission {
     throw new ApiException(400, 'INVALID_RUN_MODE', 'INVALID_RUN_MODE');
   }
   const durationSeconds = Math.max(value.durationMs / 1000, 0.1);
-  // Permit 2.5x boosts plus 25% measurement/network tolerance; this is plausibility filtering, not anti-cheat.
-  if (value.distanceMeters > durationSeconds * (393.25 / 3) * 2.5 * 1.25 + 200) {
+  // Bound every segment by its maximum speed, including boosts and the existing tolerance.
+  const maxBoostedMetersPerSecond = (393.25 / 3) * 2.5 * 1.25;
+  let metersToCheck = Math.max(0, value.distanceMeters - 200);
+  let minimumDurationSeconds = 0;
+  if (value.mode === 'endless') {
+    for (let gates = 0; metersToCheck > 0; gates += 1) {
+      const segment = Math.min(metersToCheck, ENDLESS_GATE_INTERVAL_METERS);
+      minimumDurationSeconds += segment / (maxBoostedMetersPerSecond * (1 + gates * ENDLESS_GATE_SPEED_INCREMENT));
+      metersToCheck -= segment;
+    }
+  } else {
+    minimumDurationSeconds = metersToCheck / maxBoostedMetersPerSecond;
+  }
+  if (durationSeconds < minimumDurationSeconds) {
     throw new ApiException(400, 'IMPLAUSIBLE_RUN', 'IMPLAUSIBLE_RUN');
   }
   return value as unknown as RunSubmission;

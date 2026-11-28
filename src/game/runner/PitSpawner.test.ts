@@ -8,7 +8,6 @@ import { RUNNER_CONFIG } from './runnerConfig';
 function makeScene() {
   const overlaps: (() => void)[] = [];
   const graphicsObjects: ReturnType<typeof makeGraphics>[] = [];
-  const textObjects: ReturnType<typeof makeText>[] = [];
   const zones: ReturnType<typeof makeZone>[] = [];
   const scene = {
     scale: { height: 540 },
@@ -23,11 +22,7 @@ function makeScene() {
         graphicsObjects.push(graphics);
         return graphics;
       }),
-      text: vi.fn(() => {
-        const text = makeText();
-        textObjects.push(text);
-        return text;
-      }),
+      text: vi.fn(),
     },
     physics: { add: {
       existing: vi.fn(),
@@ -35,7 +30,7 @@ function makeScene() {
     } },
     time: { delayedCall: vi.fn((_delay: number, callback: () => void) => callback()) },
   };
-  return { scene: scene as unknown as Phaser.Scene, overlaps, graphicsObjects, textObjects, zones };
+  return { scene: scene as unknown as Phaser.Scene, overlaps, graphicsObjects, zones };
 }
 
 function makeZone() {
@@ -61,14 +56,6 @@ function makeGraphics() {
     setPosition: vi.fn(() => graphics), destroy: vi.fn(),
   };
   return graphics;
-}
-
-function makeText() {
-  const text = {
-    setOrigin: vi.fn(() => text), setDepth: vi.fn(() => text), setVisible: vi.fn(() => text),
-    setPosition: vi.fn(() => text), destroy: vi.fn(),
-  };
-  return text;
 }
 
 describe('pit schedule and clearance', () => {
@@ -100,11 +87,11 @@ describe('pit schedule and clearance', () => {
 });
 
 describe('PitSpawner', () => {
-  it('draws a biome-aware gap and shows a warning only for the first pit near its lead distance', () => {
+  it('draws biome-aware gaps without creating text labels', () => {
     const mock = makeScene();
     const player = makePlayer();
     const spawner = new PitSpawner(mock.scene, player as unknown as Phaser.Physics.Arcade.Sprite,
-      vi.fn(() => 'ignored' as const), true);
+      vi.fn(() => 'ignored' as const));
     const running = { ...startRunner(createRunnerSnapshot('player-default')),
       distanceMeters: 600, worldDistance: 1_800 };
     spawner.update(running);
@@ -113,21 +100,55 @@ describe('PitSpawner', () => {
       RUNNER_CONFIG.pitWidthMeters / RUNNER_CONFIG.metersPerWorldUnit, 4, 0xffffff, 0);
     expect(mock.zones[0].setOrigin).toHaveBeenCalledWith(0.5);
     expect(mock.graphicsObjects[0].setDepth).toHaveBeenCalledWith(-1);
-    expect(mock.graphicsObjects[0].fillRect).toHaveBeenCalledWith(
+    expect(mock.graphicsObjects[0].fillRect).toHaveBeenNthCalledWith(
+      1,
       -RUNNER_CONFIG.pitWidthMeters / RUNNER_CONFIG.metersPerWorldUnit / 2,
-      2,
+      0,
       RUNNER_CONFIG.pitWidthMeters / RUNNER_CONFIG.metersPerWorldUnit,
-      68,
+      70,
     );
-    expect(mock.textObjects).toHaveLength(1);
-    expect(mock.textObjects[0].setVisible).toHaveBeenCalledWith(true);
-
     spawner.update({ ...running, distanceMeters: 2_350, worldDistance: 7_050 });
-    expect(mock.textObjects).toHaveLength(1);
+    expect(mock.scene.add.text).not.toHaveBeenCalled();
     expect(mock.zones).toHaveLength(2);
     spawner.destroy();
     expect(mock.zones.every((zone) => zone.destroy.mock.calls.length === 1)).toBe(true);
     expect(mock.graphicsObjects.every((graphics) => graphics.destroy.mock.calls.length === 1)).toBe(true);
+  });
+
+  it('spawns wide gaps offscreen at high speed and never respawns an earlier gap', () => {
+    const mock = makeScene();
+    const spawner = new PitSpawner(mock.scene, makePlayer() as unknown as Phaser.Physics.Arcade.Sprite,
+      vi.fn(() => 'ignored' as const));
+    const running = startRunner(createRunnerSnapshot('player-default'));
+    const wide = getPitDefinitions(12_000).find(({ widthMeters }) => widthMeters === RUNNER_CONFIG.widePitWidthMeters)!;
+    const edge = wide.distanceMeters - wide.widthMeters / 2;
+    const fastApproach = edge - 550;
+    spawner.update({ ...running, speedUnitsPerSecond: 1_200,
+      distanceMeters: fastApproach, worldDistance: fastApproach * 3 });
+    const wideZone = mock.zones.findIndex(({ x }) => x === 170 + (wide.distanceMeters - fastApproach) * 3);
+    expect(wideZone).toBeGreaterThanOrEqual(0);
+    expect(mock.zones[wideZone].x - wide.widthMeters / RUNNER_CONFIG.metersPerWorldUnit / 2).toBeGreaterThan(960);
+    spawner.update({ ...running, distanceMeters: fastApproach + 10, worldDistance: (fastApproach + 10) * 3 });
+    expect(mock.zones[wideZone].x).toBe(170 + (wide.distanceMeters - fastApproach - 10) * 3);
+    spawner.update({ ...running, distanceMeters: edge, worldDistance: edge * 3 });
+    expect(mock.scene.add.text).not.toHaveBeenCalled();
+
+    spawner.update({ ...running, distanceMeters: 9_260, worldDistance: 27_780 });
+    const active = spawner.createCheckpoint().entities;
+    expect(active.map(({ id }) => id)).toEqual(['pit-9600']);
+    spawner.destroy();
+  });
+
+  it('recovers an upcoming wide gap missing from a legacy checkpoint', () => {
+    const mock = makeScene();
+    const spawner = new PitSpawner(mock.scene, makePlayer() as unknown as Phaser.Physics.Arcade.Sprite,
+      vi.fn(() => 'ignored' as const));
+    const paused = { ...startRunner(createRunnerSnapshot('player-default')), phase: 'paused' as const,
+      distanceMeters: 8_300, worldDistance: 24_900 };
+    expect(spawner.restoreCheckpoint({ pitCursor: 8, entities: [] }, paused)).toBe(true);
+    spawner.update({ ...paused, phase: 'running' });
+    expect(spawner.createCheckpoint().entities.map(({ id }) => id)).toEqual(['wide-pit-8600']);
+    spawner.destroy();
   });
 
   it('resolves a pit fall when the feet cross ground level', () => {
@@ -137,7 +158,7 @@ describe('PitSpawner', () => {
     player.body.left = 100;
     player.body.right = 140;
     player.body.bottom = RUNNER_GROUND_Y;
-    const spawner = new PitSpawner(mock.scene, player as unknown as Phaser.Physics.Arcade.Sprite, onPitFall, true);
+    const spawner = new PitSpawner(mock.scene, player as unknown as Phaser.Physics.Arcade.Sprite, onPitFall);
     const running = { ...startRunner(createRunnerSnapshot('player-default')),
       distanceMeters: 600, worldDistance: 1_800 };
     spawner.update(running);
@@ -206,7 +227,7 @@ describe('PitSpawner', () => {
     const player = makePlayer();
     player.body.bottom = RUNNER_GROUND_Y;
     player.body.velocity.y = 12;
-    const spawner = new PitSpawner(mock.scene, player as unknown as Phaser.Physics.Arcade.Sprite, onPitFall, true);
+    const spawner = new PitSpawner(mock.scene, player as unknown as Phaser.Physics.Arcade.Sprite, onPitFall);
     const running = { ...startRunner(createRunnerSnapshot('hanayo-hiyori')),
       distanceMeters: 600, worldDistance: 1_800 };
     spawner.update(running);
@@ -215,6 +236,5 @@ describe('PitSpawner', () => {
     expect(onPitFall).toHaveBeenCalledOnce();
     expect(mock.zones[0].destroy).toHaveBeenCalledOnce();
     expect(mock.graphicsObjects[0].destroy).toHaveBeenCalledOnce();
-    expect(mock.textObjects[0].destroy).toHaveBeenCalledOnce();
   });
 });

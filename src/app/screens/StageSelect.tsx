@@ -2,7 +2,6 @@ import { STORY_STAGES } from '../../game/runner/storyConfig';
 import type { StoryStageId } from '../../game/runner/runnerTypes';
 import type { PlayerProfile } from '../../services/PlayerProfile';
 import { StageBackdropPreview } from '../components/StageBackdropPreview';
-import { getCharacter } from '../../game/characters/characterCatalog';
 
 export type StageSelectProps = {
   profile: PlayerProfile;
@@ -21,15 +20,14 @@ export function StageSelect({ profile, selectedStageId, onSelect, onStart, onAch
       <section className="selection-panel progression-panel" aria-labelledby="stage-select-title">
         <p className="eyebrow">STORY COURSE</p>
         <h1 id="stage-select-title">달릴 스테이지를 선택하세요</h1>
-        <p className="progression-intro">코인을 모으고 도전을 완료해 다음 코스와 러너를 해금하세요.</p>
+        <p className="progression-intro">코인을 모으고 도전을 완료해 다음 코스와 꾸미기 보상을 해금하세요.</p>
         <div className="stage-options">
           {STORY_STAGES.map((stage) => {
             const unlocked = profile.unlockedStageIds.includes(stage.id);
             const cleared = profile.clearedStageIds.includes(stage.id);
             const chosen = selectedStageId === stage.id;
-            const unlockCharacter = stage.unlockCharacterId;
             const status = cleared ? '완주 완료' : unlocked ? '선택 가능'
-              : '이전 스테이지 완주 시 해금' + (unlockCharacter ? ' · ' + getCharacter(unlockCharacter).displayName : '');
+              : '이전 스테이지 완주 시 해금';
             return (
               <button className={'stage-option' + (chosen ? ' is-selected' : '') + (unlocked ? '' : ' is-locked')}
                 type="button" key={stage.id} disabled={!unlocked} aria-pressed={chosen}

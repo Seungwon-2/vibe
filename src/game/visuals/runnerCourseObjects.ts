@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { RunnerBiomeDefinition } from './runnerBiomes';
+import { RUNNER_BIOME_ART, type RunnerBiomeDefinition } from './runnerBiomes';
 
 /** Draws a decorative finish arch and striped ground line around local x=[-76, 76]. */
 export function drawRunnerGoal(
@@ -137,27 +137,23 @@ export function drawRunnerPit(
   if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(visibleDepth)) return;
   const depth = Math.max(36, visibleDepth);
   const p = biome.palette;
+  const ground = RUNNER_BIOME_ART[biome.id];
   const half = width / 2;
   const edge = Math.min(width * 0.28, 22);
 
-  // Preserve the dark open center. Only the rim and nearby details vary by biome.
-  graphics.fillStyle(p.hazardContrast, 0.98).fillRect(-half, 2, width, depth - 2);
-  // Outline both lips and the vertical cut so the opening reads as a drop,
-  // rather than a dark floor marking, across all biome palettes.
-  graphics.lineStyle(3, p.groundTop, 0.98)
-    .lineBetween(-half, 1, -half + edge, 1)
-    .lineBetween(half, 1, half - edge, 1);
-  graphics.lineStyle(3, p.hazardContrast, 0.98)
-    .lineBetween(-half, 2, -half, depth)
-    .lineBetween(half, 2, half, depth);
-  graphics.lineStyle(1.5, 0xffffff, 0.72)
-    .lineBetween(-half + 2, 6, -half + 2, 20)
-    .lineBetween(half - 2, 6, half - 2, 20);
+  // Cover the ground highlight across the whole opening, including its first row.
+  graphics.fillStyle(0x0e0b17, 1).fillRect(-half, 0, width, depth);
+  graphics.fillStyle(ground.groundTop, .66)
+    .fillTriangle(-half, 0, -half + edge, 0, -half + edge * .16, depth)
+    .fillTriangle(half, 0, half - edge, 0, half - edge * .16, depth);
+  graphics.fillStyle(p.middle, .22)
+    .fillTriangle(-half, 0, -half + edge * .64, 0, -half + edge * .16, depth * .58)
+    .fillTriangle(half, 0, half - edge * .64, 0, half - edge * .16, depth * .58);
   switch (biome.id) {
     case 'dawn-city': {
-      graphics.fillStyle(p.groundFace, 0.98).fillRect(-half, 2, width * 0.24, 3)
+      graphics.fillStyle(ground.groundFace, 0.98).fillRect(-half, 2, width * 0.24, 3)
         .fillRect(half - width * 0.22, 2, width * 0.22, 3);
-      graphics.fillStyle(p.groundTop, 0.98).fillRect(-half, 0, width * 0.19, 5)
+      graphics.fillStyle(ground.groundTop, 0.98).fillRect(-half, 0, width * 0.19, 5)
         .fillRect(half - width * 0.2, 0, width * 0.2, 5);
       graphics.lineStyle(2, p.accent, 0.98).lineBetween(-half + width * 0.19, 1, -half + width * 0.26, 8)
         .lineBetween(half - width * 0.2, 1, half - width * 0.3, 9);
@@ -183,19 +179,21 @@ export function drawRunnerPit(
         .fillTriangle(half, 0, half - edge, 0, half, 15);
       graphics.fillStyle(p.gate, 0.98).fillTriangle(-half, 15, -half + edge * 0.75, 4, -half + edge * 0.8, 31)
         .fillTriangle(half, 15, half - edge * 0.75, 4, half - edge * 0.8, 31);
-      graphics.fillStyle(p.accent, 0.98).fillTriangle(-half + 3, 4, -half + edge * 0.5, 8, -half + 4, 16)
-        .fillTriangle(half - 3, 4, half - edge * 0.5, 8, half - 4, 16);
+      graphics.fillStyle(0xc589e5).fillRect(-half + 3, 4, edge * .42, 5)
+        .fillRect(half - 3 - edge * .42, 4, edge * .42, 5);
+      graphics.lineStyle(2, 0xf0c1ff).lineBetween(-half + 3, 4, -half + 3 + edge * .42, 4)
+        .lineBetween(half - 3, 4, half - 3 - edge * .42, 4);
       graphics.lineStyle(2, p.groundFace, 0.8).lineBetween(-half + edge, 2, -half + edge * 0.8, 14)
         .lineBetween(half - edge, 2, half - edge * 0.8, 14);
       break;
     }
     case 'cloud-skyway': {
       const bankWidth = Math.min(width * 0.32, 26);
-      graphics.fillStyle(0xffffff, 0.98).fillEllipse(-half + bankWidth / 2, 8, bankWidth, 16)
-        .fillEllipse(-half + bankWidth * 0.65, 17, bankWidth * 0.78, 15)
-        .fillEllipse(half - bankWidth / 2, 8, bankWidth, 16)
-        .fillEllipse(half - bankWidth * 0.65, 17, bankWidth * 0.78, 15);
-      graphics.lineStyle(2, p.groundTop, 0.94).lineBetween(-half, 2, -half + bankWidth * 0.9, 2)
+      graphics.fillStyle(ground.groundTop).fillRect(-half, 3, bankWidth, 7)
+        .fillRect(half - bankWidth, 3, bankWidth, 7);
+      graphics.fillStyle(ground.groundFace).fillTriangle(-half, 10, -half + bankWidth, 10, -half + 3, 26)
+        .fillTriangle(half, 10, half - bankWidth, 10, half - 3, 26);
+      graphics.lineStyle(2, ground.groundHighlight, 0.94).lineBetween(-half, 2, -half + bankWidth * 0.9, 2)
         .lineBetween(half, 2, half - bankWidth * 0.9, 2);
       graphics.fillStyle(p.middle, 0.9).fillEllipse(-half + bankWidth * 0.52, 28, bankWidth * 0.75, 7)
         .fillEllipse(half - bankWidth * 0.52, 28, bankWidth * 0.75, 7);
@@ -209,4 +207,14 @@ export function drawRunnerPit(
       break;
     }
   }
+
+  // Two short corner highlights frame the drop while the center stays open.
+  const lip = Math.min(14, edge);
+  const stroke = Math.min(3, lip * .4);
+  graphics.fillStyle(0xffe0ad, 1)
+    .fillRect(-half, 0, lip, stroke)
+    .fillRect(half - lip, 0, lip, stroke);
+  graphics.fillStyle(ground.groundHighlight, 1)
+    .fillRect(-half, stroke, stroke, 15)
+    .fillRect(half - stroke, stroke, stroke, 15);
 }

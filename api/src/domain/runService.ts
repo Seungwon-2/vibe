@@ -34,9 +34,6 @@ export class RunService {
         return { savedRun: toHistory(existingRun), personalBest: await this.currentPublicBest(principal.playerId), personalBestUpdated: false };
       }
       const currentProfile = await this.repository.ensureProfile(principal.playerId);
-      if (!currentProfile.value.profile.unlockedCharacterIds.includes(run.characterId)) {
-        throw new ApiException(403, 'CHARACTER_LOCKED', 'CHARACTER_LOCKED');
-      }
       if (run.mode === 'story' && run.storyStageId) assertStoryStageUnlocked(currentProfile.value.profile, run.storyStageId);
       const currentBest = await this.repository.getBest(principal.playerId);
       const nextProfile = settleRunOnce(currentProfile.value.profile, run);

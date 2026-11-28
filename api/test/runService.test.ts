@@ -1,7 +1,7 @@
 ﻿import { describe, expect, it } from 'vitest';
 import { RunService } from '../src/domain/runService.js';
 import { createDefaultProfile } from '../src/domain/profileDefaults.js';
-import type { LeaderboardBestDocument, PlayerPrincipal, ProfileDocument, RunDocument, RunSubmission } from '../src/shared/contracts.js';
+import { CHARACTER_IDS, type LeaderboardBestDocument, type PlayerPrincipal, type ProfileDocument, type RunDocument, type RunSubmission } from '../src/shared/contracts.js';
 import { ApiException } from '../src/shared/errors.js';
 import type { RunnerRepository, Versioned } from '../src/data/cosmosRepository.js';
 
@@ -54,6 +54,24 @@ describe('authenticated run service', () => {
     expect((await service.history(alice, 10, null)).items).toHaveLength(2);
     expect((await service.history(bob, 10, null)).items).toHaveLength(0);
     expect(await service.leaderboard(10)).toHaveLength(1);
+  });
+  it('accepts Toa and Rang runs from a legacy profile without story clears', async () => {
+    const repository = new MemoryRepository();
+    const { value, etag } = await repository.ensureProfile(alice.playerId);
+    repository.profiles.set(alice.playerId, {
+      value: { ...value, profile: { ...value.profile, unlockedCharacterIds: ['player-default'] } }, etag,
+    });
+    const service = new RunService(repository);
+
+    const toa = await service.submit(alice, run('toa-run', { characterId: 'goth-student' }));
+    const rang = await service.submit(alice, run('rang-run', { characterId: 'cogane-rang',
+      mode: 'story', storyStageId: 'dawn-city', finishReason: 'lives-exhausted' }));
+
+    expect(toa.savedRun.characterId).toBe('goth-student');
+    expect(rang.savedRun.characterId).toBe('cogane-rang');
+    const { profile } = repository.profiles.get(alice.playerId)!.value;
+    expect(profile.unlockedCharacterIds).toEqual(CHARACTER_IDS);
+    expect(profile.unlockedStageIds).toEqual(['dawn-city']);
   });
   it('returns the previous receipt for a duplicate without reapplying coins or rewards', async () => {
     const repository = new MemoryRepository(); const service = new RunService(repository);

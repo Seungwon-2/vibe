@@ -3,10 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PLAYER_PROFILE } from '../../services/LocalPlayerProfileStore';
 import { ShopScreen } from './ShopScreen';
 
-describe('ShopScreen character unlocks', () => {
-  it('omits locked characters and falls back from a locked initial selection', () => {
+describe('ShopScreen character picker', () => {
+  it('lists all five runners and keeps the initial selection for a legacy profile', () => {
     const { container } = render(<ShopScreen
-      profile={{ ...DEFAULT_PLAYER_PROFILE, unlockedCosmeticIds: ['trail-cloud'] }}
+      profile={{ ...DEFAULT_PLAYER_PROFILE, unlockedCharacterIds: ['player-default'] }}
       initialCharacterId="goth-student"
       onBack={vi.fn()}
       onPurchase={vi.fn()}
@@ -15,10 +15,10 @@ describe('ShopScreen character unlocks', () => {
     />);
 
     const picker = container.querySelector('.shop-toolbar select')!;
-    expect(picker).toHaveValue('player-default');
-    expect([...picker.querySelectorAll('option')].map((option) => option.value)).toContain('hanayo-hiyori');
-    expect([...picker.querySelectorAll('option')].map((option) => option.value)).not.toContain('goth-student');
-    expect([...picker.querySelectorAll('option')].map((option) => option.value)).not.toContain('cogane-rang');
+    expect(picker).toHaveValue('goth-student');
+    expect([...picker.querySelectorAll('option')].map((option) => option.value)).toEqual([
+      'player-default', 'goth-student', 'cogane-rang', 'hanayo-hiyori', 'tokino-mary',
+    ]);
   });
 
   it('allows equipping an owned cosmetic to an unlocked character', () => {

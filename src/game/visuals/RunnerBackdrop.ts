@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import type { RunnerSnapshot, RunnerVisualMode, StoryStageId } from '../runner/runnerTypes';
 import { getStoryStage } from '../runner/storyConfig';
-import { getBiomeById, getBiomeForDistance, RUNNER_BIOMES, type RunnerBiomeDefinition } from './runnerBiomes';
-import { drawSceneryLayer, drawScenerySky, getScenerySkyColor, STARLIGHT_RAINBOW_BANDS } from './runnerSceneryArt';
+import { getBiomeById, getBiomeForDistance, RUNNER_BIOME_ART, RUNNER_BIOMES, type RunnerBiomeDefinition } from './runnerBiomes';
+import { drawSceneryLayer, drawScenerySky, getScenerySkyColor, SCENERY_TILE_WIDTH, STARLIGHT_RAINBOW_BANDS } from './runnerSceneryArt';
 
 const WIDTH = 960;
 const HEIGHT = 540;
@@ -15,8 +15,7 @@ type Layer = 'far' | 'middle' | 'near';
 type BackdropSet = {
   biome: RunnerBiomeDefinition;
   container: Phaser.GameObjects.Container;
-  layers: Record<Layer, Phaser.GameObjects.TileSprite>;
-  textureKeys: string[];
+  layers: Partial<Record<Layer, Phaser.GameObjects.TileSprite>>;
 };
 
 function rect(graphics: Phaser.GameObjects.Graphics, color: number,
@@ -24,26 +23,55 @@ function rect(graphics: Phaser.GameObjects.Graphics, color: number,
   graphics.fillStyle(color, alpha).fillRect(x, y, width, height);
 }
 
-function drawNear(graphics: Phaser.GameObjects.Graphics, biome: RunnerBiomeDefinition): void {
+function drawNear(graphics: Phaser.GameObjects.Graphics, biome: RunnerBiomeDefinition, illustrated: boolean): void {
   const { palette: p } = biome;
-  rect(graphics, p.groundTop, 0, GROUND_Y, TILE_WIDTH, 13);
-  rect(graphics, 0xffffff, 0, GROUND_Y, TILE_WIDTH, 5, 0.88);
-  rect(graphics, p.groundFace, 0, GROUND_Y + 13, TILE_WIDTH, HEIGHT - GROUND_Y - 13);
+  const art = RUNNER_BIOME_ART[biome.id];
+  const useArtColors = illustrated || biome.id === 'crystal-mine';
+  const highlight = useArtColors ? art.groundHighlight : 0xffffff;
+  rect(graphics, useArtColors ? art.groundTop : p.groundTop, 0, GROUND_Y, TILE_WIDTH, 13);
+  rect(graphics, highlight, 0, GROUND_Y, TILE_WIDTH, useArtColors ? 3 : 5, 0.88);
+  rect(graphics, useArtColors ? art.groundFace : p.groundFace, 0, GROUND_Y + 13, TILE_WIDTH, HEIGHT - GROUND_Y - 13);
+  rect(graphics, p.hazardContrast, 0, GROUND_Y + 11, TILE_WIDTH, 2, 0.29);
   if (biome.id === 'starlight-rainbow') {
     const bandHeight = 9;
     for (const [index, color] of STARLIGHT_RAINBOW_BANDS.entries()) {
-      rect(graphics, color, 0, GROUND_Y + 13 + index * bandHeight, TILE_WIDTH, bandHeight, 0.53);
+      rect(graphics, color, 0, GROUND_Y + 13 + index * bandHeight, TILE_WIDTH, bandHeight, illustrated ? 0.16 : 0.53);
     }
     return;
   }
   rect(graphics, p.ground, 0, GROUND_Y + 14, TILE_WIDTH, 1, 0.45);
-  // Broad upright seams repeat exactly at the texture edge. Dense diagonal
-  // grids can appear to reverse direction during fast scrolling.
-  for (let x = 0; x <= TILE_WIDTH; x += 120) {
-    graphics.lineStyle(1, p.groundTop, 0.28)
-      .lineBetween(x, GROUND_Y + 15, x, HEIGHT);
+  switch (biome.id) {
+    case 'dawn-city':
+      for (const x of [0, 120, 240, 360, 480]) {
+        graphics.lineStyle(2, p.groundTop, .32).lineBetween(x, 486, x, 511);
+      }
+      for (const x of [60, 180, 300, 420]) {
+        graphics.lineStyle(2, p.groundTop, .32).lineBetween(x, 511, x, HEIGHT);
+      }
+      graphics.lineStyle(2, p.groundTop, .39).lineBetween(0, 511, TILE_WIDTH, 511);
+      break;
+    case 'moonlit-forest':
+      rect(graphics, p.middle, 0, 487, TILE_WIDTH, 10, .24);
+      for (const [x, y] of [[65, 497], [210, 504], [350, 498]]) {
+        graphics.fillStyle(p.groundTop, .23).fillEllipse(x, y, 100, 14);
+        graphics.lineStyle(2, p.gate, .18).lineBetween(x - 23, y + 8, x + 15, y + 19)
+          .lineBetween(x + 15, y + 19, x + 32, y + 26);
+      }
+      break;
+    case 'crystal-mine':
+      for (const [x, y] of [[63, 519], [215, 515], [367, 521]]) {
+        graphics.lineStyle(2, 0xa97588, .46).lineBetween(x - 46, y, x - 11, y - 18)
+          .lineBetween(x - 11, y - 18, x + 35, y - 20);
+      }
+      break;
+    case 'cloud-skyway':
+      for (const x of [0, 119, 240, 359, 480]) {
+        graphics.fillStyle(p.groundTop, .21).fillEllipse(x, 515, 145, 32)
+          .fillEllipse(x - 29, 509, 62, 24);
+      }
+      rect(graphics, highlight, 0, 485, TILE_WIDTH, illustrated ? 3 : 9, illustrated ? .18 : .58);
+      break;
   }
-  graphics.lineStyle(1, p.groundTop, 0.2).lineBetween(0, 518, TILE_WIDTH, 518);
 }
 
 export function getParallaxOffsets(worldDistance: number, mode: RunnerVisualMode = 'standard'): Record<Layer, number> {
@@ -120,7 +148,8 @@ export class RunnerBackdrop {
     for (const set of [this.active, this.outgoing]) {
       if (!set) continue;
       for (const layer of ['far', 'middle', 'near'] as const) {
-        set.layers[layer].tilePositionX = offsets[layer];
+        const sprite = set.layers[layer];
+        if (sprite) sprite.tilePositionX = offsets[layer];
       }
     }
     if (!this.outgoing) return;
@@ -150,16 +179,18 @@ export class RunnerBackdrop {
     const draw: Record<Layer, (graphics: Phaser.GameObjects.Graphics,
       biome: RunnerBiomeDefinition) => void> = {
       far: (g, biome) => drawSceneryLayer(g, biome, 'far'),
-      middle: (g, biome) => drawSceneryLayer(g, biome, 'middle'), near: drawNear,
+      middle: (g, biome) => drawSceneryLayer(g, biome, 'middle'),
+      near: (g, biome) => drawNear(g, biome, this.hasIllustration(biome)),
     };
     for (const biome of biomes) {
       const artBiome = backdropPalette(biome, this.visualMode);
       for (const layer of ['far', 'middle', 'near'] as const) {
+        if (layer !== 'near' && this.hasIllustration(biome)) continue;
         const key = `runner-biome-${biome.id}-${this.visualMode}-${layer}`;
         if (this.ownedTextureKeys.has(key)) continue;
         const graphics = this.scene.add.graphics();
         draw[layer](graphics, artBiome);
-        graphics.generateTexture(key, TILE_WIDTH, HEIGHT);
+        graphics.generateTexture(key, layer === 'near' ? TILE_WIDTH : SCENERY_TILE_WIDTH, HEIGHT);
         graphics.destroy();
         this.scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
         this.ownedTextureKeys.add(key);
@@ -168,19 +199,28 @@ export class RunnerBackdrop {
   }
 
   private createSet(biome: RunnerBiomeDefinition): BackdropSet {
-    const textureKeys: string[] = [];
-    const layers = {} as Record<Layer, Phaser.GameObjects.TileSprite>;
-    for (const layer of ['far', 'middle', 'near'] as const) {
+    const addLayer = (layer: Layer): Phaser.GameObjects.TileSprite => {
       const key = `runner-biome-${biome.id}-${this.visualMode}-${layer}`;
-      textureKeys.push(key);
-      layers[layer] = this.scene.add.tileSprite(0, 0, WIDTH, HEIGHT, key).setOrigin(0, 0);
+      return this.scene.add.tileSprite(0, 0, WIDTH, HEIGHT, key).setOrigin(0, 0);
+    };
+    if (this.hasIllustration(biome)) {
+      const artwork = this.scene.add.image(0, 0, RUNNER_BIOME_ART[biome.id].key)
+        .setOrigin(0, 0).setDisplaySize(WIDTH, HEIGHT);
+      const near = addLayer('near');
+      const container = this.scene.add.container(0, 0, [artwork, near]).setDepth(-40);
+      return { biome, container, layers: { near } };
     }
+    const layers = { far: addLayer('far'), middle: addLayer('middle'), near: addLayer('near') };
     const sky = this.scene.add.rectangle(0, 0, WIDTH, HEIGHT, getScenerySkyColor(biome.id)).setOrigin(0, 0);
     const skyDetail = this.scene.add.graphics();
     drawScenerySky(skyDetail, biome);
     const container = this.scene.add.container(0, 0,
       [sky, skyDetail, layers.far, layers.middle, layers.near]).setDepth(-40);
-    return { biome, container, layers, textureKeys };
+    return { biome, container, layers };
+  }
+
+  private hasIllustration(biome: RunnerBiomeDefinition): boolean {
+    return this.scene.textures.exists(RUNNER_BIOME_ART[biome.id].key);
   }
 
   private resolveBiome(distanceMeters: number): RunnerBiomeDefinition {

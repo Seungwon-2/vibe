@@ -9,6 +9,7 @@ import { RUNNER_CONFIG, RUNNER_GATE_DISTANCES_M } from './runnerConfig';
 import { RUNNER_GROUND_Y } from './runnerPose';
 import { RUNNER_PLAYER_X } from './RunnerPlayer';
 import type { HazardDefinition } from './hazardTypes';
+import { RUNNER_SPAWN_BUFFER_PIXELS, RUNNER_VIEWPORT } from './runnerViewport';
 
 type MockChainObject = Record<string, unknown> & {
   destroy: ReturnType<typeof vi.fn>;
@@ -89,7 +90,8 @@ describe('ObstacleSpawner schedule', () => {
     const mock = makeScene();
     const spawner = new ObstacleSpawner(mock.scene, {} as Phaser.Physics.Arcade.Sprite, vi.fn(), false);
     const distanceMeters = 12_000;
-    const visibleLeadMeters = (960 - RUNNER_PLAYER_X) * METERS_PER_WORLD_UNIT;
+    const visibleLeadMeters = (RUNNER_VIEWPORT.width - RUNNER_PLAYER_X + RUNNER_SPAWN_BUFFER_PIXELS) *
+      METERS_PER_WORLD_UNIT;
 
     for (let distance = 1_000; distance <= distanceMeters; distance += 1_000) {
       spawner.update(snapshotAt(distance));

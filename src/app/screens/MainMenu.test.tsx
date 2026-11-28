@@ -129,12 +129,16 @@ describe('MainMenu audio actions', () => {
   });
 
   it('renders the Stella Runner title scene without prototype download links or footer copy', () => {
-    const { container } = render(<MainMenu onStart={vi.fn()} onRankings={vi.fn()} topRun={null} topRunLoading={false}
+    render(<MainMenu onStart={vi.fn()} onRankings={vi.fn()} topRun={null} topRunLoading={false}
       topRunError={null} showControlsHelp={false} audioPreferences={{ ...DEFAULT_AUDIO_PREFERENCES }}
       onAudioPreferencesChange={vi.fn()} onUnlockAudio={vi.fn()} />);
 
-    expect(container.querySelector('#game-title')).toHaveTextContent('스텔라 러너');
-    expect(container.querySelector('.main-menu-hero')).toHaveAttribute('src', '/assets/title/title-hero.webp');
+    const title = screen.getByRole('heading', { level: 1, name: '스텔라 러너' });
+    expect(title).toHaveAccessibleDescription('RUN · JUMP · SLIDE');
+    expect(screen.queryByText(/별빛을 따라 달리는 러닝 액션|RUN · JUMP · SLIDE/)).not.toBeInTheDocument();
+    expect(title.querySelector('img')).toHaveAttribute('src', '/assets/title/stella-runner-logo.webp');
+    const hero = screen.getByRole('img', { name: /새벽 도심에서 린, 토아, 랑, 히요리, 메리가/ });
+    expect(hero).toHaveAttribute('src', '/assets/title/title-hero-playable-cast.webp');
     expect(screen.getByRole('button', { name: /달리기 시작/ })).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(screen.queryByText(/팬 제작 게임 프로토타입|캐릭터 이미지와 게임 화면을 함께 즐기는 데모/)).not.toBeInTheDocument();

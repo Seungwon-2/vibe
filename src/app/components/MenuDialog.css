@@ -2,7 +2,7 @@
   position: fixed; inset: 0; display: grid; place-items: center;
   padding: clamp(12px, 3vh, 32px); overflow: hidden;
   background: linear-gradient(145deg, rgb(242 247 255 / 50%), rgb(231 240 255 / 58%)),
-    url('/assets/title/title-hero.webp') center / cover;
+    var(--title-backdrop) center / cover;
 }
 .menu-dialog-screen .menu-dialog-panel {
   display: flex; flex-direction: column; width: min(100%, 1040px); min-width: 0;

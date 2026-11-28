@@ -39,7 +39,7 @@ export function RunResult({ result, outcome, bestDistanceMeters, submittedRank =
               {isNewBest ? 'NEW PERSONAL BEST' : 'RUN COMPLETE'}
             </span>
             <CharacterPreview character={character} selected={false}
-              playbackRate={0.6}
+              playbackRate={0.6} loop={false}
               animation={result.finishReason !== 'pit' && result.finishReason !== 'lives-exhausted' && isNewBest
                 ? 'victory' : 'gameOver'} />
           </div>
@@ -56,7 +56,6 @@ export function RunResult({ result, outcome, bestDistanceMeters, submittedRank =
             <span>지갑에 코인 {settlement.depositedCoins.toLocaleString()}개 적립</span>
             {achievementBonusCoins > 0 && <span>업적 보상 +{achievementBonusCoins} 코인</span>}
             {settlement.newlyUnlockedStageId && <span>새 스테이지 해금</span>}
-            {settlement.newlyUnlockedCharacterId && <span>{getCharacter(settlement.newlyUnlockedCharacterId).displayName} 해금</span>}
             {settlement.newlyClaimedCosmeticIds.length > 0 && <span>도전 꾸미기 {settlement.newlyClaimedCosmeticIds.length}개 해금</span>}
             {[...new Set(newlyUnlockedAchievementIds)].map((id) => <span key={id}>업적 달성 · {getAchievementDisplayName(id)}</span>)}
           </div>}

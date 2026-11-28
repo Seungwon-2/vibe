@@ -1,21 +1,18 @@
 import { CHARACTERS } from '../game/characters/characterCatalog';
-import type { CharacterId } from '../game/characters/characterTypes';
 import { STORY_STAGES } from '../game/runner/storyConfig';
 import type { StoryStageId } from '../game/runner/runnerTypes';
 import type { PlayerProfile, PlayerProfileStore } from './PlayerProfile';
 
 export const PLAYER_PROFILE_STORAGE_KEY = 'running-action:profile:v1';
 const MAX_PROCESSED_RUN_IDS = 1_000;
-const STARTER_CHARACTER_IDS: readonly CharacterId[] = Object.freeze([
-  'player-default', 'hanayo-hiyori', 'tokino-mary',
-]);
+const PLAYABLE_CHARACTER_IDS = Object.freeze(CHARACTERS.filter((character) => character.available).map((character) => character.id));
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 type ProfileSnapshot = Readonly<{ version: 1; profile: PlayerProfile }>;
 
 export const DEFAULT_PLAYER_PROFILE: PlayerProfile = Object.freeze({
   version: 1,
   walletCoins: 0,
-  unlockedCharacterIds: STARTER_CHARACTER_IDS,
+  unlockedCharacterIds: PLAYABLE_CHARACTER_IDS,
   unlockedStageIds: Object.freeze(['dawn-city'] as StoryStageId[]),
   clearedStageIds: Object.freeze([] as StoryStageId[]),
   completedChallengeKeys: Object.freeze([] as string[]),
@@ -90,8 +87,8 @@ function cloneProfile(profile: PlayerProfile): PlayerProfile {
   };
 }
 
-function ensureStarterCharactersUnlocked(profile: PlayerProfile): PlayerProfile {
-  const unlockedCharacterIds = [...new Set([...STARTER_CHARACTER_IDS, ...profile.unlockedCharacterIds])];
+function ensurePlayableCharactersUnlocked(profile: PlayerProfile): PlayerProfile {
+  const unlockedCharacterIds = [...new Set([...PLAYABLE_CHARACTER_IDS, ...profile.unlockedCharacterIds])];
   return { ...profile, unlockedCharacterIds };
 }
 
@@ -106,7 +103,7 @@ export class LocalPlayerProfileStore implements PlayerProfileStore {
     this.loaded = true;
     try {
       const raw = this.getStorage()?.getItem(PLAYER_PROFILE_STORAGE_KEY);
-      if (raw) this.profile = cloneProfile(ensureStarterCharactersUnlocked(parseProfile(raw)));
+      if (raw) this.profile = cloneProfile(ensurePlayableCharactersUnlocked(parseProfile(raw)));
     } catch {
       this.profile = cloneProfile(DEFAULT_PLAYER_PROFILE);
     }
@@ -115,13 +112,13 @@ export class LocalPlayerProfileStore implements PlayerProfileStore {
 
   save(profile: PlayerProfile): void {
     if (!isValidProfile(profile)) throw new TypeError('Invalid player profile');
-    this.profile = cloneProfile(ensureStarterCharactersUnlocked(profile));
+    this.profile = cloneProfile(ensurePlayableCharactersUnlocked(profile));
     this.loaded = true;
     this.persist();
   }
 
   update(mutator: (current: PlayerProfile) => PlayerProfile): PlayerProfile {
-    const next = ensureStarterCharactersUnlocked(mutator(this.load()));
+    const next = ensurePlayableCharactersUnlocked(mutator(this.load()));
     if (!isValidProfile(next)) throw new TypeError('Profile update returned invalid state');
     this.profile = cloneProfile(next);
     this.loaded = true;

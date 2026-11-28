@@ -5,7 +5,7 @@ export type RunnerEvent =
   | Readonly<{ type: 'countdown'; value: 0 | 1 | 2 | 3 }>
   | Readonly<{ type: 'player-action'; action: 'jump' | 'double-jump' | 'slide' }>
   | Readonly<{ type: 'pickup'; pickupId: string; kind: RunnerPickupKind; awardedMs: number }>
-  | Readonly<{ type: 'gate'; gateId: RunnerGateId; awardedMs: number }>
+  | Readonly<{ type: 'gate'; gateId: RunnerGateId }>
   | Readonly<{ type: 'passive-triggered'; passiveId: 'hiyori-guard'; remainingCharges: number; trigger: 'obstacle' | 'pit' }>
   | Readonly<{ type: 'passive-triggered'; passiveId: 'toa-ghost-glide'; remainingCharges: 0; trigger: 'slide' }>
   | Readonly<{ type: 'hazard-hit' }>
@@ -56,10 +56,10 @@ export class RunnerEventEmitter {
     this.callbacks.onEvent?.({ type: 'pickup', pickupId, kind, awardedMs });
   }
 
-  gate(gateId: RunnerGateId, awardedMs: number): void {
+  gate(gateId: RunnerGateId): void {
     if (this.gateIds.has(gateId)) return;
     this.gateIds.add(gateId);
-    this.callbacks.onEvent?.({ type: 'gate', gateId, awardedMs });
+    this.callbacks.onEvent?.({ type: 'gate', gateId });
   }
 
   passiveTriggered(remainingCharges: number, trigger: 'obstacle' | 'pit'): void {

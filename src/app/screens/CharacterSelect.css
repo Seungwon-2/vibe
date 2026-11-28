@@ -68,11 +68,6 @@
   background: color-mix(in srgb, var(--character-accent) 12%, white);
 }
 
-.selector-grid-card:disabled {
-  cursor: default;
-  opacity: 1;
-}
-
 .selector-grid-empty {
   background: #edf0f6;
   text-align: center;
@@ -99,12 +94,6 @@
   object-fit: contain;
 }
 
-.selector-grid-card:disabled img {
-  filter: grayscale(1);
-  opacity: 0.66;
-}
-
-.selector-grid-lock,
 .selector-grid-picked {
   position: absolute;
   inset: 4px auto auto 4px;
@@ -131,19 +120,6 @@
 }
 
 .selector-grid-name-compact { display: none; }
-
-.selector-grid-hint {
-  position: absolute;
-  inset: auto 3px 3px;
-  padding: 2px 3px;
-  border-radius: 4px;
-  background: #413b58;
-  color: #fff;
-  font-size: clamp(0.56rem, 0.9vw, 0.74rem);
-  line-height: 1.2;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
 
 .selector-grid-navigation {
   display: flex;

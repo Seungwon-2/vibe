@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
-import { RUNNER_BIOMES } from './runnerBiomes';
+import { RUNNER_BIOME_ART, RUNNER_BIOMES } from './runnerBiomes';
 import { drawRunnerGate, drawRunnerPit } from './runnerCourseObjects';
 
 function makeGraphics() {
@@ -98,10 +98,12 @@ describe('biome course landmark art', () => {
       const visibleDepth = 70;
       drawRunnerPit(graphics as unknown as Phaser.GameObjects.Graphics, width, biome, visibleDepth);
       expectInside(graphics, { left: -width / 2, right: width / 2, top: 0, bottom: visibleDepth });
-      expect(graphics.fillRect).toHaveBeenCalledWith(-width / 2, 2, width, visibleDepth - 2);
-      expect(graphics.fillStyle).toHaveBeenCalledWith(biome.palette.hazardContrast, 0.98);
-      expect(graphics.lineBetween).toHaveBeenCalledWith(-width / 2, 2, -width / 2, visibleDepth);
-      expect(graphics.lineBetween).toHaveBeenCalledWith(width / 2, 2, width / 2, visibleDepth);
+      expect(graphics.fillRect).toHaveBeenNthCalledWith(1, -width / 2, 0, width, visibleDepth);
+      expect(graphics.fillStyle).toHaveBeenNthCalledWith(1, 0x0e0b17, 1);
+      expect(graphics.fillStyle).toHaveBeenLastCalledWith(RUNNER_BIOME_ART[biome.id].groundHighlight, 1);
+      expect(graphics.fillRect.mock.calls.slice(-4)).toEqual([
+        [-45, 0, 14, 3], [31, 0, 14, 3], [-45, 3, 3, 15], [42, 3, 3, 15],
+      ]);
       return getSignature(graphics);
     });
     expect(new Set(signatures).size).toBe(RUNNER_BIOMES.length);

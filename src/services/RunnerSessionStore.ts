@@ -90,8 +90,7 @@ function isSnapshot(value: unknown, characterId: CharacterId, mode: RunnerMode):
     (snapshot.storyStageId === undefined || snapshot.storyStageId === null || isStoryStageId(snapshot.storyStageId)) &&
     (snapshot.storyCourseRevision === undefined || (mode === 'story' && snapshot.storyStageId === 'cloud-skyway' &&
       (snapshot.storyCourseRevision === 1 || snapshot.storyCourseRevision === 2))) &&
-    Number.isFinite(snapshot.elapsedMs) && (Number.isFinite(snapshot.remainingMs) ||
-      (mode === 'story' && snapshot.remainingMs === Number.POSITIVE_INFINITY)) &&
+    Number.isFinite(snapshot.elapsedMs) &&
     Number.isFinite(snapshot.distanceMeters) && Number.isFinite(snapshot.worldDistance) &&
     Number.isFinite(snapshot.speedUnitsPerSecond) && Number.isSafeInteger(snapshot.coins) &&
     Number.isFinite(snapshot.giantRemainingMs) && Number.isFinite(snapshot.speedPickupRemainingMs) &&
@@ -173,12 +172,13 @@ function parseEnvelope(value: unknown): RunnerSessionEnvelope | null {
       !isIsoTimestamp(envelope.savedAt) || typeof envelope.runId !== 'string' || !envelope.runId.trim()) {
     return null;
   }
-  // Story's unlimited timer is +Infinity in the simulation. JSON represents
-  // that value as null; restore the sentinel only for an active Story run.
+  // Old saves may contain a countdown value or a JSON null for Story mode.
   let payload = envelope.payload;
-  if (envelope.kind === 'active' && isRecord(payload) && payload.mode === 'story' &&
-      isRecord(payload.snapshot) && payload.snapshot.remainingMs === null) {
-    payload = { ...payload, snapshot: { ...payload.snapshot, remainingMs: Number.POSITIVE_INFINITY } };
+  if (envelope.kind === 'active' && isRecord(payload) &&
+      isRecord(payload.snapshot) && 'remainingMs' in payload.snapshot) {
+    const snapshot = { ...payload.snapshot };
+    delete snapshot.remainingMs;
+    payload = { ...payload, snapshot };
   }
   if (envelope.kind === 'active' && isActivePayload(payload)) {
     return { ...envelope, payload } as RunnerSessionEnvelope & { kind: 'active' };

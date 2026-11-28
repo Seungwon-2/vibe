@@ -47,18 +47,23 @@ export function MainMenu({ onStart, onBonusGame, onRankings, onHistory, onAchiev
 
   return (
     <main className="landing-shell main-menu-scene">
-      <img className="main-menu-hero" src="/assets/title/title-hero.webp"
-        alt="네 러너가 별빛 아래 무지개길을 달리는 모습" />
+      <img className="main-menu-hero" src="/assets/title/title-hero-playable-cast.webp"
+        alt="새벽 도심에서 린, 토아, 랑, 히요리, 메리가 장애물과 아이템을 지나 달리는 모습" width={2560} height={1440} />
       <div className="main-menu-shade" aria-hidden="true" />
       <div className="main-menu-starfield" aria-hidden="true" />
       <section className="title-card main-menu-card" aria-labelledby="game-title">
         <header className="main-menu-topbar">
           <span className="main-menu-brand">STELLA RUNNER</span>
-          <span className="main-menu-edition">RUN · JUMP · SLIDE</span>
+          <p className="main-menu-fan-note">
+            <strong>비공식 팬게임</strong>
+            <span>스텔라이브를 응원하는 팬이 만들었어요.</span>
+          </p>
         </header>
         <div className="main-menu-copy">
-          <p className="eyebrow">별빛을 따라 달리는 러닝 액션</p>
-          <h1 id="game-title">스텔라 <em>러너</em><span aria-hidden="true">✦</span></h1>
+          <h1 id="game-title" aria-description="RUN · JUMP · SLIDE">
+            <img className="main-menu-logo" src="/assets/title/stella-runner-logo.webp"
+              alt="스텔라 러너" width={1440} height={402} />
+          </h1>
         </div>
         <footer className={`main-menu-dock${cloudNeedsSignIn ? ' main-menu-dock--sign-in' : ''}`}>
           <div className="dock-copy">

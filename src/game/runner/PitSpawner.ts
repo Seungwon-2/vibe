@@ -9,6 +9,7 @@ import type { RunnerEngineCheckpoint, RunnerWorldEntityCheckpoint } from './runn
 import { getStoryStage } from './storyConfig';
 import { getStoryPitDefinitions } from './storyPitSchedule';
 import { boundsCenter, getCollisionBounds, type CollisionBounds } from './sweptCollision';
+import { RUNNER_SPAWN_BUFFER_PIXELS, RUNNER_VIEWPORT } from './runnerViewport';
 
 export type { PitDefinition } from './pitTypes';
 
@@ -16,7 +17,6 @@ type ActivePit = {
   definition: PitDefinition;
   opening: Phaser.GameObjects.Rectangle | null;
   art: Phaser.GameObjects.Graphics;
-  warning: Phaser.GameObjects.Text | null;
   resolved: boolean;
   retainArtUntilDestroy: boolean;
 };
@@ -24,7 +24,9 @@ type ActivePit = {
 export type PitFallContactResult = 'fatal' | 'rescued' | 'ignored';
 
 const ZONE_HEIGHT = 4;
-const WARNING_DEPTH = 12;
+const PIT_SPAWN_LEAD_SECONDS = 1.5;
+const MAX_PIT_HALF_WIDTH_METERS = Math.max(RUNNER_CONFIG.widePitWidthMeters, RUNNER_CONFIG.storyWidePitWidthMeters) / 2;
+const PIT_SCHEDULE_WINDOW_METERS = 1_000;
 
 export function getPitDefinitions(maxDistanceMeters: number): readonly PitDefinition[] {
   if (!Number.isFinite(maxDistanceMeters) || maxDistanceMeters < RUNNER_CONFIG.firstPitDistanceMeters) {
@@ -73,6 +75,9 @@ export function isPitClearance(
 
 export class PitSpawner {
   private nextPitIndex = 0;
+  private resumeDistanceMeters = -Infinity;
+  private scheduledThroughMeters = -Infinity;
+  private scheduledPits: readonly PitDefinition[] = [];
   private active: ActivePit[] = [];
   private activeStoryBiome: RunnerBiomeDefinition | null = null;
   private previousDistanceMeters: number | null = null;
@@ -82,7 +87,6 @@ export class PitSpawner {
     private readonly scene: Phaser.Scene,
     private readonly player: Phaser.Physics.Arcade.Sprite,
     private readonly onPitFall: (pit: PitDefinition) => PitFallContactResult,
-    private readonly tutorialEnabled = false,
   ) {}
 
   isPlayerFootInPitOpening(footX: number): boolean {
@@ -95,17 +99,33 @@ export class PitSpawner {
 
   update(snapshot: RunnerSnapshot): void {
     if (snapshot.phase !== 'running') return;
-    const visibleLeadMeters = (960 - RUNNER_PLAYER_X) * RUNNER_CONFIG.metersPerWorldUnit;
+    const meterPerPixel = RUNNER_CONFIG.metersPerWorldUnit;
+    const spawnLeadMeters = (Math.max(RUNNER_VIEWPORT.width - RUNNER_PLAYER_X,
+      snapshot.speedUnitsPerSecond * PIT_SPAWN_LEAD_SECONDS) + RUNNER_SPAWN_BUFFER_PIXELS) * meterPerPixel;
+    // The approach is measured to the first edge, especially for wide gaps.
+    const horizon = snapshot.distanceMeters + spawnLeadMeters + MAX_PIT_HALF_WIDTH_METERS;
     this.activeStoryBiome = snapshot.mode === 'story' && snapshot.storyStageId
       ? getBiomeById(getStoryStage(snapshot.storyStageId).biomeId) : null;
-    const visiblePits = snapshot.mode === 'story' && snapshot.storyStageId
-      ? getStoryPitDefinitions(snapshot.storyStageId, snapshot.distanceMeters + visibleLeadMeters,
-        snapshot.storyCourseRevision ?? 1)
-      : getPitDefinitions(snapshot.distanceMeters + visibleLeadMeters);
-    while (this.nextPitIndex < visiblePits.length) {
-      const pit = visiblePits[this.nextPitIndex];
+    if (horizon > this.scheduledThroughMeters) {
+      const scheduledThrough = horizon + PIT_SCHEDULE_WINDOW_METERS;
+      this.scheduledThroughMeters = scheduledThrough;
+      this.scheduledPits = snapshot.mode === 'story' && snapshot.storyStageId
+        ? getStoryPitDefinitions(snapshot.storyStageId, scheduledThrough, snapshot.storyCourseRevision ?? 1)
+        // Include future narrow gaps that can shift a wide gap before freezing this prefix.
+        : getPitDefinitions(scheduledThrough + RUNNER_CONFIG.pitHazardClearanceMeters +
+          MAX_PIT_HALF_WIDTH_METERS + RUNNER_CONFIG.pitWidthMeters / 2)
+          .filter(({ distanceMeters }) => distanceMeters <= scheduledThrough)
+          .sort((left, right) => left.distanceMeters - right.distanceMeters);
+    }
+    const previousDistanceMeters = this.previousDistanceMeters ?? snapshot.distanceMeters;
+    while (this.nextPitIndex < this.scheduledPits.length) {
+      const pit = this.scheduledPits[this.nextPitIndex];
+      if (pit.distanceMeters > horizon) break;
       this.nextPitIndex += 1;
-      if (pit.distanceMeters + pit.widthMeters / 2 < snapshot.distanceMeters) continue;
+      const halfWidth = pit.widthMeters / 2;
+      if (pit.distanceMeters + halfWidth < previousDistanceMeters ||
+          pit.distanceMeters - halfWidth <= this.resumeDistanceMeters ||
+          this.active.some(({ definition }) => definition.id === pit.id)) continue;
       this.spawn(pit);
     }
 
@@ -113,7 +133,6 @@ export class PitSpawner {
     const previousPlayerBounds = this.previousPlayerBounds ?? playerBounds;
     const currentFootX = boundsCenter(playerBounds).x;
     const previousFootX = boundsCenter(previousPlayerBounds).x;
-    const previousDistanceMeters = this.previousDistanceMeters ?? snapshot.distanceMeters;
     for (const pit of [...this.active]) {
       if (pit.resolved && pit.retainArtUntilDestroy) continue;
       if (pit.resolved) {
@@ -124,13 +143,6 @@ export class PitSpawner {
       const x = this.screenX(pit.definition.distanceMeters, snapshot.distanceMeters);
       pit.opening.setPosition(x, RUNNER_GROUND_Y - 1);
       pit.art.setPosition(x, RUNNER_GROUND_Y);
-      if (pit.warning) {
-        const remainingMeters = pit.definition.distanceMeters - snapshot.distanceMeters;
-        const visible = remainingMeters <= RUNNER_CONFIG.tutorialPitWarningLeadMeters &&
-          remainingMeters >= -pit.definition.widthMeters / 2;
-        pit.warning.setVisible(visible);
-        pit.warning.setPosition(Math.min(900, Math.max(52, x)), RUNNER_GROUND_Y - 48);
-      }
       const previousOpeningX = this.screenX(pit.definition.distanceMeters, previousDistanceMeters);
       const relativeStart = previousOpeningX - previousFootX;
       const relativeEnd = x - currentFootX;
@@ -186,13 +198,19 @@ export class PitSpawner {
 
   restoreCheckpoint(checkpoint: ReturnType<PitSpawner['createCheckpoint']>, snapshot: RunnerSnapshot): boolean {
     if (!this.canRestoreCheckpoint(checkpoint, snapshot)) return false;
-    this.nextPitIndex = checkpoint.pitCursor;
+    // Old saves counted a list grouped by pit width. Recover by position and saved IDs.
+    this.nextPitIndex = 0;
+    this.resumeDistanceMeters = snapshot.distanceMeters;
+    this.scheduledThroughMeters = -Infinity;
     this.activeStoryBiome = snapshot.mode === 'story' && snapshot.storyStageId
       ? getBiomeById(getStoryStage(snapshot.storyStageId).biomeId) : null;
     for (const pit of checkpoint.entities) {
       const restored = this.spawn(pit.definition);
       restored.resolved = pit.resolved;
       restored.retainArtUntilDestroy = pit.retainArtUntilDestroy;
+      const x = this.screenX(pit.definition.distanceMeters, snapshot.distanceMeters);
+      restored.opening?.setPosition(x, RUNNER_GROUND_Y - 1);
+      restored.art.setPosition(x, RUNNER_GROUND_Y);
       if (pit.resolved) this.removeOpening(restored);
     }
     this.previousDistanceMeters = snapshot.distanceMeters;
@@ -207,20 +225,11 @@ export class PitSpawner {
 
     const biome = this.activeStoryBiome ?? getBiomeForDistance(definition.distanceMeters);
     const art = this.scene.add.graphics().setDepth(-1);
-    const pitDepth = this.scene.scale.height - RUNNER_GROUND_Y;
+    const pitDepth = RUNNER_VIEWPORT.height - RUNNER_GROUND_Y;
     drawRunnerPit(art, width, biome, pitDepth);
 
-    const warning = this.tutorialEnabled && definition.tutorialWarning
-      ? this.scene.add.text(0, RUNNER_GROUND_Y - 48,
-        definition.widthMeters >= RUNNER_CONFIG.storyWidePitWidthMeters ? 'DOUBLE JUMP' : 'JUMP THE GAP', {
-        color: `#${biome.palette.hazardContrast.toString(16).padStart(6, '0')}`,
-        backgroundColor: '#fff8e8', fontSize: '14px', fontFamily: 'sans-serif',
-        padding: { x: 8, y: 5 },
-      }).setOrigin(0.5).setDepth(WARNING_DEPTH).setVisible(false)
-      : null;
-
     const active: ActivePit = {
-      definition, opening, art, warning, resolved: false, retainArtUntilDestroy: false,
+      definition, opening, art, resolved: false, retainArtUntilDestroy: false,
     };
     this.active.push(active);
     return active;
@@ -249,8 +258,6 @@ export class PitSpawner {
   private removeOpening(pit: ActivePit): void {
     pit.opening?.destroy();
     pit.opening = null;
-    pit.warning?.destroy();
-    pit.warning = null;
   }
 
   private remove(pit: ActivePit): void {

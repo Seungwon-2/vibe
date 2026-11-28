@@ -102,7 +102,10 @@ function openEndlessCharacterSelect(): void {
   fireEvent.click(document.querySelector('.mode-option--endless')!);
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
 beforeEach(() => {
   cloudGatewayMock.getBest.mockReset().mockResolvedValue(null);
   authMock.value = {
@@ -133,11 +136,24 @@ beforeEach(() => {
 });
 
 describe('App flow', () => {
+  it.each([
+    ['시즈키 토아', 'goth-student'],
+    ['코가네 랑', 'cogane-rang'],
+  ])('starts a production run with %s immediately', async (name, id) => {
+    vi.stubEnv('DEV', false);
+    authMock.value = { ...authMock.value, mode: 'cloud', status: 'signed-in' };
+    render(<App />);
+    openEndlessCharacterSelect();
+    fireEvent.click(screen.getByRole('button', { name }));
+    fireEvent.click(screen.getByRole('button', { name: '달리기 시작' }));
+    expect(await screen.findByTestId('runner-mock')).toHaveAttribute('data-character', id);
+  });
+
   it('opens story stage selection from the character detail start button', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /달리기 시작/ }));
     fireEvent.click(screen.getByRole('button', { name: /스토리 스테이지/ }));
-    fireEvent.click(screen.getByRole('button', { name: '하나요 히요리' }));
+    fireEvent.click(screen.getByRole('button', { name: '코가네 랑' }));
     fireEvent.click(screen.getByRole('button', { name: '달리기 시작' }));
     expect(screen.getByRole('heading', { name: '달릴 스테이지를 선택하세요' })).toBeInTheDocument();
   });
@@ -225,7 +241,7 @@ describe('App flow', () => {
     const savedAt = new Date().toISOString();
     const snapshot = {
       phase: 'paused', characterId: 'player-default', mode: 'endless', storyStageId: null,
-      speedPickupRemainingMs: 0, elapsedMs: 1_000, remainingMs: 89_000, distanceMeters: 240,
+      speedPickupRemainingMs: 0, elapsedMs: 1_000, distanceMeters: 240,
       worldDistance: 240, speedUnitsPerSecond: 255, coins: 3, giantRemainingMs: 0,
       collectedPickupIds: [], passedGateIds: [], staggerRemainingMs: 0, protectionRemainingMs: 0,
       passiveChargesRemaining: 0, passiveEffectRemainingMs: 0, slideGuardRemainingMs: 0,

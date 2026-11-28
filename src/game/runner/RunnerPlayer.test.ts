@@ -411,7 +411,7 @@ describe('RunnerPlayer and input bridge', () => {
     player.update(16);
     expect(sprite.anims.play).toHaveBeenLastCalledWith('hanayo-hiyori:jump-fall', true);
     expect(body.enable).toBe(false);
-    expect(sprite.setTint).toHaveBeenCalledWith(0xff8bc4);
+    expect(sprite.setTint).toHaveBeenCalledWith(0xffd2ea);
     player.endPitRescue();
     expect(body.enable).toBe(true);
     expect(sprite.y).toBe(476);

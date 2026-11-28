@@ -59,6 +59,10 @@ export class RunnerPlayer {
     return this.grounded;
   }
 
+  get isRescuingFromPit(): boolean {
+    return this.passiveRescuing;
+  }
+
   get jumpCount(): number {
     return this.jumpsUsed;
   }
@@ -139,7 +143,7 @@ export class RunnerPlayer {
     this.sprite.anims.play(animationKey, true);
     this.sprite.anims.setCurrentFrame(frame);
     this.sprite.anims.accumulator = checkpoint.animationElapsedMs;
-    if (this.passiveEffectActive) this.sprite.setTint(this.passive.id === 'toa-ghost-glide' ? 0xc49aff : 0xff8bc4);
+    if (this.passiveEffectActive) this.sprite.setTint(this.passiveTint);
     else this.sprite.clearTint();
     return true;
   }
@@ -187,8 +191,12 @@ export class RunnerPlayer {
     const active = (this.passive.id === 'hiyori-guard' || this.passive.id === 'toa-ghost-glide') && remainingMs > 0;
     if (active === this.passiveEffectActive) return;
     this.passiveEffectActive = active;
-    if (active) this.sprite.setTint(this.passive.id === 'toa-ghost-glide' ? 0xc49aff : 0xff8bc4);
+    if (active) this.sprite.setTint(this.passiveTint);
     else this.sprite.clearTint();
+  }
+
+  private get passiveTint(): number {
+    return this.passive.id === 'toa-ghost-glide' ? 0xc49aff : 0xffd2ea;
   }
 
   setGiant(active: boolean): void {

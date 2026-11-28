@@ -13,7 +13,7 @@ import { getPitDefinitions, isPitClearance } from './PitSpawner';
 import { getStoryPitDefinitions } from './storyPitSchedule';
 import { STORY_STAGES } from './storyConfig';
 import { getStoryHazardSchedule } from './storyCourses';
-import { getBiomeForDistance, RUNNER_BIOMES } from '../visuals/runnerBiomes';
+import { RUNNER_BIOMES } from '../visuals/runnerBiomes';
 import { getHazardGeometry } from './CollisionSystem';
 import type { HazardDefinition } from './hazardTypes';
 import { RUNNER_PLAYER_X } from './RunnerPlayer';
@@ -45,6 +45,8 @@ function makeGraphics() {
     fillCircle: vi.fn(() => graphics), strokeCircle: vi.fn(() => graphics),
     fillRoundedRect: vi.fn(() => graphics), strokeRoundedRect: vi.fn(() => graphics),
     fillEllipse: vi.fn(() => graphics), fillTriangle: vi.fn(() => graphics),
+    fillPoints: vi.fn(() => graphics), strokePoints: vi.fn(() => graphics),
+    fillRect: vi.fn(() => graphics),
     lineBetween: vi.fn(() => graphics),
   };
   return graphics;
@@ -278,12 +280,11 @@ describe('authored collectible schedule', () => {
       const center = Number(motif.motifSectionId!.slice(motif.motifSectionId!.lastIndexOf('-') + 1));
       const start = center - RUNNER_CONFIG.coinMotifSafeWindowMeters / 2;
       const end = center + RUNNER_CONFIG.coinMotifSafeWindowMeters / 2;
-      const biome = getBiomeForDistance(center);
-      const motifByBiome = {
-        'dawn-city': 'star', 'moonlit-forest': 'flower', 'crystal-mine': 'music-note', 'cloud-skyway': 'cloud',
-        'starlight-rainbow': 'cloud',
-      } as const;
-      expect(motif.motifId).toBe(motifByBiome[biome.id]);
+      const originalFormationRanges = [
+        { end: 2_000, motif: 'star' }, { end: 4_000, motif: 'flower' },
+        { end: 6_000, motif: 'music-note' }, { end: Infinity, motif: 'cloud' },
+      ];
+      expect(motif.motifId).toBe(originalFormationRanges.find(({ end }) => center < end)?.motif);
       expect(hazards.some(({ distanceMeters, definition }) =>
         distanceMeters + definition.width / 2 * RUNNER_CONFIG.metersPerWorldUnit >= start &&
         distanceMeters - definition.width / 2 * RUNNER_CONFIG.metersPerWorldUnit <= end)).toBe(false);
@@ -684,13 +685,14 @@ describe('Mary pickup magnet', () => {
 
 describe('themed pickup art', () => {
   it('keeps coin and clock silhouettes distinct and outlined in every biome', () => {
+    const coinOutlines = new Set<string>();
     for (const biome of RUNNER_BIOMES) {
       const coin = makeGraphics();
       drawPickupArt(coin as unknown as Phaser.GameObjects.Graphics, 'coin', biome);
-      expect(coin.fillCircle).toHaveBeenCalledWith(0, 0, 11);
-      expect(coin.strokeCircle).toHaveBeenCalledWith(0, 0, 11);
-      expect(coin.lineStyle).toHaveBeenCalledWith(2, 0x65451f, 1);
-      expect(coin.fillStyle).toHaveBeenCalledWith(0xffdb70);
+      const outline = (coin.fillPoints.mock.calls as unknown as [{ x: number; y: number }[], boolean][])[0][0];
+      expect(coin.strokePoints).toHaveBeenCalledExactlyOnceWith(outline, true);
+      expect(Math.max(...outline.flatMap(({ x, y }) => [Math.abs(x), Math.abs(y)]))).toBeLessThanOrEqual(11);
+      coinOutlines.add(JSON.stringify(outline));
 
       const time = makeGraphics();
       drawPickupArt(time as unknown as Phaser.GameObjects.Graphics, 'time', biome);
@@ -713,6 +715,7 @@ describe('themed pickup art', () => {
       expect(giant.lineStyle).toHaveBeenCalledWith(2, 0xffffff, 1);
       expect(giant.lineBetween).toHaveBeenCalledWith(0, -18, 4, -4);
     }
+    expect(coinOutlines.size).toBe(RUNNER_BIOMES.length);
   });
 
   it('preserves pickup sensor sizes and gate/pickup scrolling positions', () => {
@@ -740,13 +743,13 @@ describe('themed pickup art', () => {
     expect(gateArt!.calls.setPosition).toHaveBeenCalledWith(
       RUNNER_PLAYER_X + (2_000 - 1_780) / METERS_PER_WORLD_UNIT, RUNNER_GROUND_Y,
     );
-    expect(mock.texts).toHaveLength(1);
+    expect(mock.texts).toHaveLength(0);
     expect((mock.scene.physics.add.overlap as ReturnType<typeof vi.fn>).mock.calls.length)
       .toBe(mock.rectangles.length);
     spawner.destroy();
   });
 
-  it.each([10_000, 12_000])('draws the %im starlight gate without a label before and after resuming', (distanceMeters) => {
+  it.each([2_000, 4_000, 18_000, 20_000])('draws the %im gate without a label before and after resuming', (distanceMeters) => {
     const player = {} as Phaser.Physics.Arcade.Sprite;
     const mock = makeSpawnerScene();
     const spawner = new CollectibleSpawner(mock.scene, player, vi.fn(), 'player-default');

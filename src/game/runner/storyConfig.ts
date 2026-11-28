@@ -1,4 +1,3 @@
-import type { CharacterId } from '../characters/characterTypes';
 import type { StoryStageId } from './runnerTypes';
 
 export type StoryStageDefinition = Readonly<{
@@ -7,7 +6,6 @@ export type StoryStageDefinition = Readonly<{
   name: string;
   biomeId: StoryStageId;
   lengthMeters: number;
-  unlockCharacterId: CharacterId | null;
   coinTarget: number;
   challengeRewardCosmeticIds: Readonly<{ noHit: string; coinTarget: string }>;
 }>;
@@ -19,7 +17,6 @@ export const STORY_STAGES: readonly StoryStageDefinition[] = Object.freeze([
     name: '새벽 도심',
     biomeId: 'dawn-city',
     lengthMeters: 2_500,
-    unlockCharacterId: null,
     coinTarget: 20,
     challengeRewardCosmeticIds: { noHit: 'dawn-no-hit-trail', coinTarget: 'dawn-coin-profile' },
   },
@@ -29,7 +26,6 @@ export const STORY_STAGES: readonly StoryStageDefinition[] = Object.freeze([
     name: '달빛 숲길',
     biomeId: 'moonlit-forest',
     lengthMeters: 3_000,
-    unlockCharacterId: null,
     coinTarget: 25,
     challengeRewardCosmeticIds: { noHit: 'forest-no-hit-trail', coinTarget: 'forest-coin-profile' },
   },
@@ -39,7 +35,6 @@ export const STORY_STAGES: readonly StoryStageDefinition[] = Object.freeze([
     name: '수정 광산',
     biomeId: 'crystal-mine',
     lengthMeters: 3_500,
-    unlockCharacterId: 'goth-student',
     coinTarget: 30,
     challengeRewardCosmeticIds: { noHit: 'mine-no-hit-trail', coinTarget: 'mine-coin-profile' },
   },
@@ -49,7 +44,6 @@ export const STORY_STAGES: readonly StoryStageDefinition[] = Object.freeze([
     name: '구름 위 하늘길',
     biomeId: 'cloud-skyway',
     lengthMeters: 4_000,
-    unlockCharacterId: 'cogane-rang',
     coinTarget: 35,
     challengeRewardCosmeticIds: { noHit: 'skyway-no-hit-trail', coinTarget: 'skyway-coin-profile' },
   },

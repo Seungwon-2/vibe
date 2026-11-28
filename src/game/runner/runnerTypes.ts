@@ -26,7 +26,6 @@ export type RunnerSnapshot = Readonly<{
   stageSpeedBoostRemainingMs?: number;
   speedPickupRemainingMs: number;
   elapsedMs: number;
-  remainingMs: number;
   distanceMeters: number;
   worldDistance: number;
   speedUnitsPerSecond: number;

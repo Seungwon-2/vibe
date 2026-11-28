@@ -21,10 +21,10 @@ describe('RunnerHud', () => {
     const onPause = vi.fn();
     render(<RunnerHud snapshot={snapshot()} character={getCharacter('hanayo-hiyori')}
       recentBonus={null} onPause={onPause} />);
-    expect(screen.getByText('1:30')).toBeInTheDocument();
+    expect(screen.queryByText('남은 시간')).not.toBeInTheDocument();
     expect(screen.getByText('61')).toBeInTheDocument();
     expect(screen.getByLabelText('코인 2개')).toBeInTheDocument();
-    expect(screen.getByText(/새벽 도심 · 다음 보너스까지 1,939m/)).toBeInTheDocument();
+    expect(screen.getByText('다음 게이트까지 1,939m')).toBeInTheDocument();
     expect(screen.getByText('벚꽃 수호')).toBeInTheDocument();
     expect(screen.getByText('충돌·낭떠러지 방어 2회')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: '남은 방어 2회' })).toBeInTheDocument();
@@ -32,7 +32,7 @@ describe('RunnerHud', () => {
     expect(onPause).toHaveBeenCalledOnce();
   });
 
-  it('uses the same four HUD slots for Story and Endless while changing the first metric', () => {
+  it('shows course progress only in Story mode', () => {
     const endlessSnapshot = snapshot();
     const storySnapshot = {
       ...startRunner(createRunnerSnapshot('player-default', new Date(), { mode: 'story', storyStageId: 'dawn-city' })),
@@ -43,12 +43,12 @@ describe('RunnerHud', () => {
       recentBonus={null} onPause={vi.fn()} />);
     const hud = document.querySelector('.runner-hud__main');
     const slotOrder = Array.from(hud?.children ?? []).map((child) => child.className.split(' ')[0]);
-    expect(slotOrder).toEqual(['runner-hud__timer', 'runner-hud__distance', 'runner-hud__lives', 'runner-hud__actions']);
-    expect(screen.getByText('남은 시간')).toBeInTheDocument();
+    expect(slotOrder).toEqual(['runner-hud__distance', 'runner-hud__lives', 'runner-hud__actions']);
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
 
     rerender(<RunnerHud snapshot={storySnapshot} character={getCharacter('player-default')}
       recentBonus={null} onPause={vi.fn()} />);
-    expect(Array.from(hud?.children ?? []).map((child) => child.className.split(' ')[0])).toEqual(slotOrder);
+    expect(Array.from(hud?.children ?? []).map((child) => child.className.split(' ')[0])).toEqual(['runner-hud__timer', ...slotOrder]);
     expect(screen.getByText('코스 진행')).toBeInTheDocument();
     expect(screen.getByText('18%')).toHaveAttribute('title', '460 / 2,500m');
     expect(screen.getByLabelText('코인 4개')).toBeInTheDocument();
@@ -63,16 +63,10 @@ describe('RunnerHud', () => {
     expect(screen.getByRole('img', { name: '남은 생명 1개' })).toHaveTextContent('♥♡♡');
   });
 
-  it('warns at ten seconds, hides zero rewards, and shows actual awarded bonus only', () => {
-    const { rerender } = render(<RunnerHud snapshot={snapshot({ remainingMs: 10_000 })}
-      character={getCharacter('player-default')} recentBonus={{ id: 'capped', kind: 'pickup', awardedMs: 0 }}
-      onPause={vi.fn()} />);
-    expect(screen.getByText('0:10').parentElement).toHaveClass('is-warning');
-    expect(screen.queryByText('+0초')).not.toBeInTheDocument();
-    rerender(<RunnerHud snapshot={snapshot()} character={getCharacter('player-default')}
-      recentBonus={{ id: 'time-coin', kind: 'pickup', awardedMs: 4_000 }} onPause={vi.fn()} />);
-    expect(screen.getByRole('status')).toHaveTextContent('+4초');
-    expect(screen.getByText('1:30')).toBeInTheDocument();
+  it('shows a speed increase for an Endless gate', () => {
+    render(<RunnerHud snapshot={snapshot()} character={getCharacter('player-default')}
+      recentBonus={{ id: 'gate-2000', kind: 'gate-speed' }} onPause={vi.fn()} />);
+    expect(screen.getByRole('status')).toHaveTextContent('게이트 통과 · 속도 상승');
   });
 
   it('shows Hiyori defense charges and a trigger-specific cue', () => {

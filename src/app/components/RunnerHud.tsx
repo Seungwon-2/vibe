@@ -5,7 +5,6 @@ import { CharacterAbilityIcon } from './CharacterAbilityIcon';
 import { ENDLESS_GATE_INTERVAL_METERS, RUNNER_CONFIG, RUNNER_GATE_DISTANCES_M } from '../../game/runner/runnerConfig';
 import { getStoryStage } from '../../game/runner/storyConfig';
 import type { RunnerSnapshot } from '../../game/runner/runnerTypes';
-import { getBiomeForDistance } from '../../game/visuals/runnerBiomes';
 
 export type RunnerHudProps = {
   snapshot: RunnerSnapshot;
@@ -17,16 +16,12 @@ export type RunnerHudProps = {
 };
 
 export type RunnerHudCue =
-  | Readonly<{ id: string; kind: 'pickup' | 'gate' | 'speed-boost'; awardedMs: number }>
+  | Readonly<{ id: string; kind: 'speed-boost'; awardedMs: number }>
+  | Readonly<{ id: string; kind: 'gate-speed' }>
   | Readonly<{ id: string; kind: 'speed-pickup' }>
   | Readonly<{ id: string; kind: 'giant' }>
   | Readonly<{ id: string; kind: 'passive-triggered'; passiveId: 'hiyori-guard'; remainingCharges: number; trigger: 'obstacle' | 'pit' }>
   | Readonly<{ id: string; kind: 'passive-triggered'; passiveId: 'toa-ghost-glide'; remainingCharges: 0; trigger: 'slide' }>;
-
-function formatTime(remainingMs: number): string {
-  const seconds = Math.ceil(Math.max(0, remainingMs) / 1_000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}
 
 export function RunnerHud({ snapshot, character, recentBonus, onPause, onOpenGuide, pauseButtonRef }: RunnerHudProps): React.JSX.Element {
   const storyStage = snapshot.mode === 'story' && snapshot.storyStageId
@@ -36,18 +31,14 @@ export function RunnerHud({ snapshot, character, recentBonus, onPause, onOpenGui
   const nextGate = snapshot.mode === 'story'
     ? RUNNER_GATE_DISTANCES_M.find((distance) => distance > snapshot.distanceMeters)
     : nextEndlessGate;
-  const biomeName = getBiomeForDistance(snapshot.distanceMeters).landmark;
-  const landmark = storyStage
-    ? storyStage.name + ' · 골인까지 ' + Math.ceil(Math.max(0, storyStage.lengthMeters - snapshot.distanceMeters)).toLocaleString() + 'm'
+  const progressHint = storyStage
+    ? '골인까지 ' + Math.ceil(Math.max(0, storyStage.lengthMeters - snapshot.distanceMeters)).toLocaleString() + 'm'
     : nextGate !== undefined
-    ? `${biomeName} · 다음 보너스까지 ${Math.ceil(nextGate - snapshot.distanceMeters).toLocaleString()}m`
-    : biomeName;
-  const warning = !storyStage && snapshot.remainingMs <= 10_000;
+    ? `다음 게이트까지 ${Math.ceil(nextGate - snapshot.distanceMeters).toLocaleString()}m`
+    : '';
   const passive = getCharacterPassive(character.id);
-  const showBonus = recentBonus !== null && (recentBonus.kind === 'passive-triggered' ||
-    recentBonus.kind === 'giant' || recentBonus.kind === 'speed-pickup' || recentBonus.awardedMs > 0);
-  const bonusSeconds = recentBonus && recentBonus.kind !== 'passive-triggered' &&
-    recentBonus.kind !== 'giant' && recentBonus.kind !== 'speed-pickup'
+  const showBonus = recentBonus !== null && (recentBonus.kind !== 'speed-boost' || recentBonus.awardedMs > 0);
+  const bonusSeconds = recentBonus?.kind === 'speed-boost'
     ? Math.max(1, Math.floor(recentBonus.awardedMs / 1_000)) : 0;
   const passiveCue = recentBonus?.kind === 'passive-triggered'
     ? recentBonus.passiveId === 'toa-ghost-glide'
@@ -73,14 +64,6 @@ export function RunnerHud({ snapshot, character, recentBonus, onPause, onOpenGui
             </span>
           </div>
         )}
-        {!storyStage && <div className={`runner-hud__timer${warning ? ' is-warning' : ''}`} aria-live={warning ? 'polite' : 'off'}>
-          <span>남은 시간</span>
-          <strong>{formatTime(snapshot.remainingMs)}</strong>
-          <span className="runner-hud__gauge" role="progressbar" aria-label="남은 시간"
-            aria-valuemin={0} aria-valuemax={120_000} aria-valuenow={snapshot.remainingMs}>
-            <span style={{ width: `${Math.max(0, Math.min(100, snapshot.remainingMs / 120_000 * 100))}%` }} />
-          </span>
-        </div>}
         <div className="runner-hud__distance" aria-live="off">
           <strong>{Math.round(snapshot.distanceMeters).toLocaleString()}</strong><span>m</span>
         </div>
@@ -108,7 +91,7 @@ export function RunnerHud({ snapshot, character, recentBonus, onPause, onOpenGui
         </div>
       </div>
       <div className="runner-hud__details">
-        <span>{landmark}</span>
+        <span>{progressHint}</span>
         <div className="runner-hud__effects" aria-label="아이템 효과">
           <span className="runner-hud__effect-slot">
             {snapshot.giantRemainingMs > 0 && (
@@ -144,8 +127,8 @@ export function RunnerHud({ snapshot, character, recentBonus, onPause, onOpenGui
         <span key={recentBonus.id} className={`runner-hud__bonus${passiveCue ? ' is-passive-cue' : ''}`} role="status">
           {passiveCue ?? (recentBonus.kind === 'giant' ? '거대화!'
             : recentBonus.kind === 'speed-pickup' ? '⚡ 2.5배 속도 · 3초'
-            : recentBonus.kind === 'speed-boost' ? '속도 +15% · ' + bonusSeconds + '초'
-              : '+' + bonusSeconds + '초')}
+            : recentBonus.kind === 'gate-speed' ? '게이트 통과 · 속도 상승'
+              : '속도 +15% · ' + bonusSeconds + '초')}
         </span>
       )}
     </div>

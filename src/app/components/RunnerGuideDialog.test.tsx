@@ -24,14 +24,14 @@ describe('RunnerGuideDialog', () => {
     const onClose = vi.fn();
     const { rerender } = render(<RunnerGuideDialog mode="endless" character={getCharacter('player-default')}
       variant="pause-review" portrait={false} onStart={vi.fn()} onClose={onClose} />);
-    expect(screen.getByText(/게이트를 통과할 때마다 제한 시간이 20초 늘어납니다/)).toBeInTheDocument();
-    expect(screen.getByText(/시간 회복 아이템은 등장하지 않습니다/)).toBeInTheDocument();
+    expect(screen.getByText(/게이트를 통과할 때마다 달리는 속도가 올라갑니다/)).toBeInTheDocument();
+    expect(screen.getByText(/생명을 모두 잃거나 낭떠러지에 떨어지면 달리기가 끝납니다/)).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledOnce();
 
     rerender(<RunnerGuideDialog mode="story" character={getCharacter('player-default')}
       variant="pause-review" portrait={false} onStart={vi.fn()} onClose={onClose} />);
-    expect(screen.getByText(/제한 시간 대신 3초 동안 속도를 15% 높여줍니다/)).toBeInTheDocument();
+    expect(screen.getByText(/3초 동안 속도를 15% 높여줍니다/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '일시정지로 돌아가기' })).toBeInTheDocument();
   });
 

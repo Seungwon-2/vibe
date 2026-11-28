@@ -55,6 +55,13 @@
   gap: clamp(10px, 1.5cqw, 24px);
 }
 
+.run-screen--immersive .runner-hud[data-mode='endless'] .runner-hud__main {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'lives distance actions';
+}
+
+.run-screen--immersive .runner-hud[data-mode='endless'] .runner-hud__distance { justify-self: center; }
+
 .run-screen--immersive .runner-hud__lives {
   grid-area: lives;
   display: flex;
@@ -161,6 +168,33 @@
   animation: immersive-bonus 1.2s ease-out both;
 }
 
+.run-screen--immersive .run-screen__hud--biome-entry .runner-hud__bonus { top: calc(100% + 58px); }
+
+.runner-biome-entry {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 6px);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 5px clamp(14px, 2.8cqw, 30px);
+  border: 1px solid rgb(255 221 167 / 68%);
+  border-radius: 999px;
+  background: rgb(28 23 58 / 90%);
+  color: #ffe6bb;
+  font-size: clamp(1rem, 2.5cqw, 1.55rem);
+  font-weight: 850;
+  line-height: 1.3;
+  text-align: center;
+  translate: -50% 0;
+  animation: runner-biome-entry 2s ease both;
+}
+
+@keyframes runner-biome-entry {
+  0%, 100% { opacity: 0; }
+  10%, 74% { opacity: 1; }
+}
+
 .run-screen--immersive .runner-touch-controls { padding: 0 12px 8px; }
 .run-screen--immersive .runner-touch-control { width: clamp(64px, 8cqw, 90px); background: rgb(53 87 132 / 63%); box-shadow: 0 3px 10px rgb(29 48 75 / 16%); }
 .run-screen--immersive .runner-touch-control--slide { color: #393b58; background: rgb(228 224 243 / 82%); }
@@ -188,6 +222,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .runner-biome-entry { animation: none; }
   .run-screen--immersive .runner-hud__bonus { animation: none; }
 }
 

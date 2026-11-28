@@ -3,7 +3,9 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
 const sourceDirectory = new URL('../assets/character/reference/stellive_sd_masters_512x512/', import.meta.url);
-const outputDirectory = new URL('../public/assets/character/selector-art/roster/', import.meta.url);
+const portraitSourceDirectory = new URL('../assets/character/reference/selector-portraits/', import.meta.url);
+const selectorDirectory = new URL('../public/assets/character/selector-art/', import.meta.url);
+const outputDirectory = new URL('roster/', selectorDirectory);
 const sourceSize = 512;
 const faceSize = 176;
 const padding = 8;
@@ -13,7 +15,6 @@ const portraits = [
   { id: 'hanayo-hiyori', source: '06_hanayo_hiyori_master.png', left: 168, top: 114 },
   { id: 'tokino-mary', source: '08_tokino_merry_master.png', left: 168, top: 102 },
   { id: 'goth-student', source: '02_shizuki_toa_master.png', left: 168, top: 103 },
-  { id: 'cogane-rang', source: '07_kogane_rang_master.png', left: 166, top: 100 },
 ];
 
 const upcomingPortraits = [
@@ -63,17 +64,34 @@ async function buildPortrait({ id, source, left, top }) {
     }
 
     const { data, info } = await image.clone().raw().toBuffer({ resolveWithObject: true });
-    const crops = {
-      face: { left, top, width: faceSize, height: faceSize },
-      full: getFullCrop(data, width, height, info.channels),
-    };
-    return await Promise.all(Object.entries(crops).map(async ([kind, crop]) => ({
-      name: `${id}-${kind}.webp`,
-      bytes: await image.clone().extract(crop).webp({ lossless: true }).toBuffer(),
-    })));
+    const full = getFullCrop(data, width, height, info.channels);
+    const face = image.clone().extract({ left, top, width: faceSize, height: faceSize });
+    return [
+      { name: `${id}-face.webp`, bytes: await face.webp({ lossless: true }).toBuffer() },
+      { name: `${id}-full.webp`, bytes: await image.extract(full).webp({ lossless: true }).toBuffer() },
+    ];
   } catch (error) {
     throw new Error(`${source}: ${error.message}`, { cause: error });
   }
+}
+
+async function buildRangPortrait() {
+  const image = sharp(await readFile(new URL('cogane-rang.png', portraitSourceDirectory)));
+  const faceCrop = { left: 340, top: 0, width: 575, height: 575 };
+  const fullCrop = { left: 330, top: 0, width: 594, height: 1236 };
+  const transparent = { r: 0, g: 0, b: 0, alpha: 0 };
+  const [face, full, catalog] = await Promise.all([
+    image.clone().extract(faceCrop).resize(faceSize, faceSize).webp({ lossless: true }).toBuffer(),
+    image.clone().extract(fullCrop).resize({ height: 347 }).webp({ lossless: true }).toBuffer(),
+    image.extract(fullCrop).resize(616, 616, { fit: 'contain', background: transparent })
+      .extend({ top: 12, right: 12, bottom: 12, left: 12, background: transparent })
+      .webp({ lossless: true }).toBuffer(),
+  ]);
+  return [
+    { name: 'cogane-rang-face.webp', bytes: face },
+    { name: 'cogane-rang-full.webp', bytes: full },
+    { name: 'cogane-rang.webp', bytes: catalog, directory: selectorDirectory },
+  ];
 }
 
 async function buildSilhouette({ source, left, top }, index) {
@@ -90,11 +108,11 @@ async function buildSilhouette({ source, left, top }, index) {
 }
 
 async function main(check, includeUpcoming) {
-  const outputs = (await Promise.all(portraits.map(buildPortrait))).flat();
+  const outputs = (await Promise.all([...portraits.map(buildPortrait), buildRangPortrait()])).flat();
   if (includeUpcoming) outputs.push(...await Promise.all(upcomingPortraits.map(buildSilhouette)));
   if (!check) await mkdir(outputDirectory, { recursive: true });
-  for (const { name, bytes } of outputs) {
-    const target = new URL(name, outputDirectory);
+  for (const { name, bytes, directory = outputDirectory } of outputs) {
+    const target = new URL(name, directory);
     if (check) {
       const existing = await readFile(target);
       if (!existing.equals(bytes)) throw new Error(`${fileURLToPath(target)}: 생성 결과와 다릅니다.`);

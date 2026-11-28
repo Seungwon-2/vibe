@@ -1,5 +1,4 @@
 import type { RunnerResult, StoryChallengeId, StoryStageId } from '../game/runner/runnerTypes';
-import type { CharacterId } from '../game/characters/characterTypes';
 import { getNextStoryStageId, getStoryStage } from '../game/runner/storyConfig';
 import type { PlayerProfile, PlayerProfileStore } from './PlayerProfile';
 
@@ -13,7 +12,6 @@ export type StageChallengeOutcome = Readonly<{
 export type SettlementResult = Readonly<{
   depositedCoins: number;
   newlyUnlockedStageId: StoryStageId | null;
-  newlyUnlockedCharacterId: CharacterId | null;
   newlyClaimedCosmeticIds: readonly string[];
   challenges: readonly StageChallengeOutcome[];
   profile: PlayerProfile;
@@ -40,33 +38,25 @@ export function evaluateStageChallenges(result: RunnerResult): readonly Omit<Sta
 export function applyStoryOutcome(
   profileStore: PlayerProfileStore,
   result: RunnerResult,
-): Pick<SettlementResult, 'newlyUnlockedStageId' | 'newlyUnlockedCharacterId' | 'newlyClaimedCosmeticIds' | 'challenges'> {
+): Pick<SettlementResult, 'newlyUnlockedStageId' | 'newlyClaimedCosmeticIds' | 'challenges'> {
   if (result.mode !== 'story' || !result.storyStageId || result.finishReason !== 'stage-complete' || !result.completedStage) {
     const challenges = result.mode === 'story' ? evaluateStageChallenges(result).map((challenge) => ({ ...challenge, newlyClaimed: false })) : [];
-    return { newlyUnlockedStageId: null, newlyUnlockedCharacterId: null, newlyClaimedCosmeticIds: [], challenges };
+    return { newlyUnlockedStageId: null, newlyClaimedCosmeticIds: [], challenges };
   }
 
   const stage = getStoryStage(result.storyStageId);
   let newlyUnlockedStageId: StoryStageId | null = null;
-  let newlyUnlockedCharacterId: CharacterId | null = null;
   const clearRewardKey = `story-clear:${stage.id}`;
   profileStore.claimReward(clearRewardKey, (profile) => {
     const nextStageId = getNextStoryStageId(stage.id);
     const unlockedStageIds = nextStageId && !profile.unlockedStageIds.includes(nextStageId)
       ? [...profile.unlockedStageIds, nextStageId]
       : profile.unlockedStageIds;
-    const unlockedCharacterIds = stage.unlockCharacterId && !profile.unlockedCharacterIds.includes(stage.unlockCharacterId)
-      ? [...profile.unlockedCharacterIds, stage.unlockCharacterId]
-      : profile.unlockedCharacterIds;
     if (nextStageId && !profile.unlockedStageIds.includes(nextStageId)) newlyUnlockedStageId = nextStageId;
-    if (stage.unlockCharacterId && !profile.unlockedCharacterIds.includes(stage.unlockCharacterId)) {
-      newlyUnlockedCharacterId = stage.unlockCharacterId;
-    }
     return {
       ...profile,
       clearedStageIds: profile.clearedStageIds.includes(stage.id) ? profile.clearedStageIds : [...profile.clearedStageIds, stage.id],
       unlockedStageIds,
-      unlockedCharacterIds,
     };
   });
   // Replays after a first clear still persist the cleared marker if a prior profile was migrated.
@@ -89,7 +79,7 @@ export function applyStoryOutcome(
     return { ...challenge, newlyClaimed };
   });
 
-  return { newlyUnlockedStageId, newlyUnlockedCharacterId, newlyClaimedCosmeticIds, challenges };
+  return { newlyUnlockedStageId, newlyClaimedCosmeticIds, challenges };
 }
 
 export function settleRun(profileStore: PlayerProfileStore, runId: string, result: RunnerResult): SettlementResult {

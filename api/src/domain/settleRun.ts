@@ -1,13 +1,12 @@
-﻿import type { CharacterId, PlayerProfileDto, RunSubmission, StoryStageId } from '../shared/contracts.js';
+﻿import { CHARACTER_IDS, type PlayerProfileDto, type RunSubmission, type StoryStageId } from '../shared/contracts.js';
 import { ApiException } from '../shared/errors.js';
 
-const STARTER_CHARACTERS: readonly CharacterId[] = ['player-default', 'hanayo-hiyori', 'tokino-mary'];
-const STAGES: readonly { id: StoryStageId; distance: number; coinTarget: number; character: CharacterId | null;
+const STAGES: readonly { id: StoryStageId; distance: number; coinTarget: number;
   noHitCosmetic: string; coinCosmetic: string }[] = [
-  { id: 'dawn-city', distance: 2500, coinTarget: 20, character: null, noHitCosmetic: 'dawn-no-hit-trail', coinCosmetic: 'dawn-coin-profile' },
-  { id: 'moonlit-forest', distance: 3000, coinTarget: 25, character: null, noHitCosmetic: 'forest-no-hit-trail', coinCosmetic: 'forest-coin-profile' },
-  { id: 'crystal-mine', distance: 3500, coinTarget: 30, character: 'goth-student', noHitCosmetic: 'mine-no-hit-trail', coinCosmetic: 'mine-coin-profile' },
-  { id: 'cloud-skyway', distance: 4000, coinTarget: 35, character: 'cogane-rang', noHitCosmetic: 'skyway-no-hit-trail', coinCosmetic: 'skyway-coin-profile' },
+  { id: 'dawn-city', distance: 2500, coinTarget: 20, noHitCosmetic: 'dawn-no-hit-trail', coinCosmetic: 'dawn-coin-profile' },
+  { id: 'moonlit-forest', distance: 3000, coinTarget: 25, noHitCosmetic: 'forest-no-hit-trail', coinCosmetic: 'forest-coin-profile' },
+  { id: 'crystal-mine', distance: 3500, coinTarget: 30, noHitCosmetic: 'mine-no-hit-trail', coinCosmetic: 'mine-coin-profile' },
+  { id: 'cloud-skyway', distance: 4000, coinTarget: 35, noHitCosmetic: 'skyway-no-hit-trail', coinCosmetic: 'skyway-coin-profile' },
 ];
 
 const ACHIEVEMENTS = [
@@ -31,12 +30,10 @@ export function settleRunOnce(profile: PlayerProfileDto, run: RunSubmission): Pl
   progress['gates-passed'] = (progress['gates-passed'] ?? 0) + run.passedGateCount;
   const characterMetric = `character-distance:${run.characterId}`;
   progress[characterMetric] = (progress[characterMetric] ?? 0) + run.distanceMeters;
-  const characterIds: readonly CharacterId[] = ['player-default', 'hanayo-hiyori', 'tokino-mary', 'goth-student', 'cogane-rang'];
-  progress['all-runners-distance'] = characterIds.filter((id) =>
+  progress['all-runners-distance'] = CHARACTER_IDS.filter((id) =>
     (progress[`character-distance:${id}`] ?? 0) >= 1000).length;
   const cleared = [...profile.clearedStageIds];
   const unlockedStages = [...profile.unlockedStageIds];
-  const unlockedCharacters = unique([...profile.unlockedCharacterIds, ...STARTER_CHARACTERS]);
   const completedChallenges = [...profile.completedChallengeKeys];
   const unlockedCosmetics = [...profile.unlockedCosmeticIds];
   const claimed = [...profile.claimedRewardKeys];
@@ -52,7 +49,6 @@ export function settleRunOnce(profile: PlayerProfileDto, run: RunSubmission): Pl
     cleared.splice(0, cleared.length, ...unique([...cleared, stage.id]));
     const nextStage = STAGES[stageIndex + 1];
     if (nextStage) unlockedStages.splice(0, unlockedStages.length, ...unique([...unlockedStages, nextStage.id]));
-    if (stage.character) unlockedCharacters.splice(0, unlockedCharacters.length, ...unique([...unlockedCharacters, stage.character]));
     if (run.hitsTaken === 0) {
       const key = `${stage.id}:no-hit`;
       if (!claim(profile, `reward:${key}`)) {
@@ -94,7 +90,7 @@ export function settleRunOnce(profile: PlayerProfileDto, run: RunSubmission): Pl
   const processedRunIds = [...profile.processedRunIds, run.runId].slice(-1000);
   return {
     ...profile, walletCoins: profile.walletCoins + earnedCoins,
-    unlockedCharacterIds: unique(unlockedCharacters), unlockedStageIds: unique(unlockedStages),
+    unlockedCharacterIds: [...CHARACTER_IDS], unlockedStageIds: unique(unlockedStages),
     clearedStageIds: unique(cleared), completedChallengeKeys: unique(completedChallenges),
     achievementProgress: progress, unlockedAchievementIds: unique([...profile.unlockedAchievementIds,
       ...ACHIEVEMENTS.filter((achievement) => claimed.includes(`achievement:${achievement.id}`)).map((achievement) => achievement.id)]),

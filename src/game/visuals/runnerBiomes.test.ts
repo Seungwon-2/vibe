@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RUNNER_GATE_DISTANCES_M } from '../runner/runnerConfig';
+import { isEndlessGateDistance } from '../runner/runnerConfig';
 import { getBiomeForDistance, RUNNER_BIOMES } from './runnerBiomes';
 
 function luminance(color: number): number {
@@ -17,19 +17,21 @@ function contrastRatio(left: number, right: number): number {
 }
 
 describe('runner biome catalog', () => {
-  it('starts the starlight rainbow at the fifth gate after the cloud course', () => {
-    const transitionGates = [0, 1, 2, 4].map((index) => RUNNER_GATE_DISTANCES_M[index]);
+  it('keeps the longer endless scenery stretches aligned to bonus gates', () => {
+    const transitionGates = [4_000, 8_000, 12_000, 18_000];
     expect(RUNNER_BIOMES.map((biome) => biome.startDistanceMeters))
       .toEqual([0, ...transitionGates]);
     expect(RUNNER_BIOMES.map((biome) => biome.landmark))
       .toEqual(['새벽 도심', '달빛 숲길', '수정 광산', '구름 위 하늘길', '별빛 무지개길']);
     expect(getBiomeForDistance(-10).id).toBe('dawn-city');
     for (const [index, distance] of transitionGates.entries()) {
+      expect(isEndlessGateDistance(distance)).toBe(true);
       expect(getBiomeForDistance(distance - 0.01).id).toBe(RUNNER_BIOMES[index].id);
       expect(getBiomeForDistance(distance).id).toBe(RUNNER_BIOMES[index + 1].id);
     }
-    expect(getBiomeForDistance(8_000).id).toBe('cloud-skyway');
-    expect(getBiomeForDistance(12_000).id).toBe('starlight-rainbow');
+    expect(getBiomeForDistance(2_000).id).toBe('dawn-city');
+    expect(getBiomeForDistance(16_000).id).toBe('cloud-skyway');
+    expect(getBiomeForDistance(30_000).id).toBe('starlight-rainbow');
   });
 
   it('provides distinct editable colors with legible hazard outlines', () => {

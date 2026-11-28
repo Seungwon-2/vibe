@@ -3,6 +3,7 @@ import type { RunnerResult, RunnerSnapshot } from './runnerTypes';
 import type { PitDefinition, PitFallContactResult } from './PitSpawner';
 import { createRunnerSnapshot, startRunner } from './RunnerSimulation';
 import { RUNNER_CONFIG } from './runnerConfig';
+import { RUNNER_BIOME_ART } from '../visuals/runnerBiomes';
 
 const record = vi.hoisted(() => vi.fn());
 vi.mock('phaser', () => ({ default: { Scene: class {}, Loader: { Events: { FILE_LOAD_ERROR: 'fileloaderror' } } } }));
@@ -191,21 +192,58 @@ describe('RunnerScene finish boundary', () => {
     expect(trailUpdate).toHaveBeenCalledWith(16, 16, 170, 458, true, true);
   });
 
-  it('loads only the selected character quality frames for gameplay', () => {
+  it.each([
+    ['player-default', 53, 'detail'],
+    ['goth-student', 53, 'detail-gameplay'],
+    ['hanayo-hiyori', 49, 'detail-gameplay'],
+    ['tokino-mary', 54, 'detail'],
+    ['cogane-rang', 54, 'detail'],
+  ])('loads only the selected character frames for %s', (characterId, detailCount, detailDirectory) => {
     const scene = new RunnerScene();
     const images: [string, string][] = [];
     const harness = scene as unknown as {
-      registry: { get(key: string): string };
+      registry: { get(key: string): string | null };
       load: { image(key: string, url: string): void; on(): void };
       preload(): void;
     };
-    harness.registry = { get: () => 'player-default' };
+    harness.registry = { get: (key) => key === 'characterId' ? characterId : null };
     harness.load = { image: (key, url) => images.push([key, url]), on: vi.fn() };
     harness.preload();
-    expect(images).toHaveLength(12 + 6 * 6);
+    const artwork = Object.values(RUNNER_BIOME_ART);
+    expect(images.splice(0, artwork.length)).toEqual(artwork.map(({ key, url }) => [key, url]));
+    expect(images).toHaveLength(12 + 6 * 6 + detailCount);
+    expect(images.every(([key]) => key.startsWith(`${characterId}:`))).toBe(true);
     expect(images.every(([, url]) => url.includes('/assets/character/'))).toBe(true);
-    expect(images.some(([key]) => key.startsWith('player-default:quality:run:'))).toBe(true);
+    const detailFrames = images.filter(([key]) => key.startsWith(`${characterId}:detail:`));
+    expect(detailFrames).toHaveLength(detailCount);
+    expect(detailFrames.every(([, url]) => url.includes(`/${characterId}/${detailDirectory}/`))).toBe(true);
+    if (detailDirectory === 'detail-gameplay') {
+      expect(detailFrames.every(([, url]) => url.endsWith('.webp'))).toBe(true);
+    }
+    expect(images.some(([key]) => key.startsWith(`${characterId}:quality:run:`))).toBe(true);
+    if (characterId === 'cogane-rang') {
+      for (const [action, count] of [['jump', 6], ['double-jump', 6], ['hurt', 6], ['victory', 6], ['game-over', 6], ['idle', 3], ['start', 2]] as const) {
+        expect(images.filter(([key]) => key.startsWith(`cogane-rang:detail:${action}-`))).toEqual(
+          Array.from({ length: count }, (_, index) => {
+            const stem = `${action}-0${index + 1}`;
+            return [`cogane-rang:detail:${stem}`, `/assets/character/game-motion/cogane-rang/detail/${stem}.png`];
+          }),
+        );
+      }
+    }
     expect(images.some(([, url]) => url.includes('/runtime/'))).toBe(false);
+  });
+
+  it('loads only the selected story stage artwork', () => {
+    const scene = new RunnerScene();
+    const image = vi.fn();
+    Object.assign(scene, {
+      registry: { get: (key: string) => key === 'characterId' ? 'player-default' : 'moonlit-forest' },
+      load: { image, on: vi.fn() },
+    });
+    scene.preload();
+    const stage = RUNNER_BIOME_ART['moonlit-forest'];
+    expect(image.mock.calls.filter(([, url]) => url.startsWith('/assets/stages/'))).toEqual([[stage.key, stage.url]]);
   });
 
   it('disables the floor collision while the player body overlaps a pit opening', () => {
@@ -366,7 +404,7 @@ describe('RunnerScene finish boundary', () => {
       handlePitFall(pit: PitDefinition): PitFallContactResult;
     };
     const contactSnapshot = { ...startRunner(createRunnerSnapshot('player-default')),
-      distanceMeters: 845, worldDistance: 2_535, coins: 7, elapsedMs: 31_000, remainingMs: 59_000 };
+      distanceMeters: 845, worldDistance: 2_535, coins: 7, elapsedMs: 31_000 };
     harness.snapshot = contactSnapshot;
     harness.finishEmitted = false;
     (harness as unknown as { registry: { get(key: string): undefined } }).registry = { get: () => undefined };
@@ -390,7 +428,7 @@ describe('RunnerScene finish boundary', () => {
     expect(harness.handlePitFall(pit)).toBe('ignored');
 
     expect(harness.snapshot).toBe(contactSnapshot);
-    expect(harness.snapshot).toMatchObject({ phase: 'running', distanceMeters: 845, coins: 7, remainingMs: 59_000 });
+    expect(harness.snapshot).toMatchObject({ phase: 'running', distanceMeters: 845, coins: 7 });
     expect(harness.pitFallCinematicActive).toBe(true);
     expect(pitFallStarted).toHaveBeenCalledOnce();
     expect(fallTweens).toHaveLength(1);
@@ -416,7 +454,7 @@ describe('RunnerScene finish boundary', () => {
     expect(record).not.toHaveBeenCalled();
     finalize?.();
     expect(harness.snapshot).toMatchObject({ phase: 'finished', distanceMeters: 845,
-      coins: 7, remainingMs: 0, finishReason: 'pit', elapsedMs: 31_000 });
+      coins: 7, finishReason: 'pit', elapsedMs: 31_000 });
     expect(snapshotEvent).toHaveBeenCalledOnce();
     expect(record).toHaveBeenCalledOnce();
     expect(finishPlayer).toHaveBeenCalledExactlyOnceWith('gameOver');
@@ -474,7 +512,7 @@ describe('RunnerScene finish boundary', () => {
       tutorialWarning: true })).toBe('rescued');
 
     expect(harness.snapshot).toMatchObject({ phase: 'running', passiveChargesRemaining: 1,
-      passiveEffectRemainingMs: 700, remainingMs: 90_000 });
+      passiveEffectRemainingMs: 700 });
     expect(beginRescue).toHaveBeenCalledOnce();
     expect(setEffect).toHaveBeenCalledWith(700);
     expect(triggerEvent).toHaveBeenCalledExactlyOnceWith(1, 'pit');

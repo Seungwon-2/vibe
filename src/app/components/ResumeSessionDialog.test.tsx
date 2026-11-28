@@ -11,7 +11,7 @@ const envelope: RunnerSessionEnvelope = {
     characterId: 'player-default', mode: 'endless', storyStageId: null,
     snapshot: {
       phase: 'paused', characterId: 'player-default', mode: 'endless', storyStageId: null,
-      speedPickupRemainingMs: 0, elapsedMs: 1_000, remainingMs: 89_000, distanceMeters: 240,
+      speedPickupRemainingMs: 0, elapsedMs: 1_000, distanceMeters: 240,
       worldDistance: 240, speedUnitsPerSecond: 255, coins: 3, giantRemainingMs: 0,
       collectedPickupIds: [], passedGateIds: [], staggerRemainingMs: 0, protectionRemainingMs: 0,
       passiveChargesRemaining: 0, passiveEffectRemainingMs: 0, slideGuardRemainingMs: 0,

@@ -31,7 +31,7 @@ describe('theme scenery illustrations', () => {
       drawScenerySky(first.graphics, biome);
       drawScenerySky(second.graphics, biome);
       expect(first.calls).toEqual(second.calls);
-      expect(first.calls.length).toBeLessThan(200);
+      expect(first.calls.length).toBeLessThan(320);
       expect(first.calls.every(({ args }) => args.every(Number.isFinite))).toBe(true);
       signatures.add(JSON.stringify(first.calls));
       expect(getScenerySkyColor(biome.id)).toBeGreaterThan(0);

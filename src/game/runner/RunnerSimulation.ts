@@ -1,6 +1,6 @@
 import { getCharacterPassive } from '../characters/characterAbilities';
 import type { CharacterId } from '../characters/characterTypes';
-import { ENDLESS_GATE_INTERVAL_METERS, getEndlessCollisionPenaltyMs, RUNNER_CONFIG,
+import { ENDLESS_GATE_INTERVAL_METERS, RUNNER_CONFIG,
   RUNNER_GATE_DISTANCES_M } from './runnerConfig';
 import { getStoryStage } from './storyConfig';
 import { getBiomeForDistance } from '../visuals/runnerBiomes';
@@ -102,7 +102,6 @@ function advanceSegment(state: RunnerSnapshot, deltaMs: number, gateCount = stat
   return {
     ...state,
     elapsedMs,
-    remainingMs: state.mode === 'story' ? Number.POSITIVE_INFINITY : Math.max(0, state.remainingMs - deltaMs),
     worldDistance,
     distanceMeters,
     speedUnitsPerSecond: getSpeed({ ...state, elapsedMs,
@@ -179,7 +178,7 @@ function toResult(state: RunnerSnapshot): RunnerResult {
     coins: state.coins,
     durationMs: state.elapsedMs,
     finishedAtIso: state.finishedAtIso ?? logicalFinishIso(state),
-    finishReason: state.finishReason ?? 'timeout',
+    finishReason: state.finishReason ?? 'lives-exhausted',
   };
 }
 
@@ -204,7 +203,6 @@ export function createRunnerSnapshot(
     stageSpeedBoostRemainingMs: 0,
     speedPickupRemainingMs: 0,
     elapsedMs: 0,
-    remainingMs: mode === 'story' ? Number.POSITIVE_INFINITY : RUNNER_CONFIG.initialTimerMs,
     distanceMeters: 0,
     worldDistance: 0,
     speedUnitsPerSecond: getBaseSpeed(0, 0, characterId, mode),
@@ -254,7 +252,7 @@ export function beginRunnerSlide(state: RunnerSnapshot): RunnerSnapshot {
 export function finishRunner(
   state: RunnerSnapshot,
   now?: Date,
-  reason: RunnerFinishReason = 'timeout',
+  reason: Exclude<RunnerFinishReason, 'timeout'> = 'lives-exhausted',
 ): { state: RunnerSnapshot; result: RunnerResult } {
   const finished = state.phase === 'finished'
     ? state
@@ -264,7 +262,6 @@ export function finishRunner(
       giantRemainingMs: 0,
       giantRecoveryRemainingMs: 0,
       speedPickupRemainingMs: 0,
-      remainingMs: 0,
       finishedAtElapsedMs: state.elapsedMs,
       finishReason: reason,
       finishedAtIso: now?.toISOString() ?? logicalFinishIso(state),
@@ -275,21 +272,19 @@ export function finishRunner(
 export function advanceRunner(
   state: RunnerSnapshot,
   deltaMs: number,
-  onGateAward?: (gateId: RunnerGateId, awardedMs: number) => void,
+  onGatePassed?: (gateId: RunnerGateId) => void,
 ): { state: RunnerSnapshot; result: RunnerResult | null } {
   if (state.phase !== 'running') return { state, result: null };
-  if (state.mode !== 'story' && state.remainingMs <= 0) return finishRunner(state);
   let unspentMs = Number.isFinite(deltaMs) ? Math.max(0, deltaMs) : 0;
   if (unspentMs === 0) return { state, result: null };
 
   let current = state;
   while (unspentMs > EPSILON) {
     if (current.staggerRemainingMs > EPSILON) {
-      const frozenMs = Math.min(unspentMs, current.staggerRemainingMs, current.remainingMs);
+      const frozenMs = Math.min(unspentMs, current.staggerRemainingMs);
       current = {
         ...current,
         elapsedMs: current.elapsedMs + frozenMs,
-        remainingMs: current.mode === 'story' ? Number.POSITIVE_INFINITY : Math.max(0, current.remainingMs - frozenMs),
         speedUnitsPerSecond: getSpeed({ ...current,
           giantRemainingMs: Math.max(0, current.giantRemainingMs - frozenMs),
           speedPickupRemainingMs: Math.max(0, current.speedPickupRemainingMs - frozenMs),
@@ -306,10 +301,9 @@ export function advanceRunner(
         stageSpeedBoostRemainingMs: Math.max(0, (current.stageSpeedBoostRemainingMs ?? 0) - frozenMs),
       };
       unspentMs = Math.max(0, unspentMs - frozenMs);
-      if (current.mode !== 'story' && current.remainingMs <= EPSILON) return finishRunner(current);
       continue;
     }
-    const availableMs = Math.min(unspentMs, current.remainingMs);
+    const availableMs = unspentMs;
     const nextGate = getNextGate(current);
     const gateCount = current.passedGateIds.length;
     const segmentMeters = traveledWorldUnits(current, availableMs, gateCount) *
@@ -328,13 +322,9 @@ export function advanceRunner(
         worldDistance: nextGate.distance / RUNNER_CONFIG.metersPerWorldUnit,
         speedUnitsPerSecond: getSpeed(atGate, atGate.elapsedMs, current.mode === 'story' ? 0 : gateCount + 1),
         biomeId: getBiomeForDistance(nextGate.distance).id,
-        remainingMs: current.mode === 'story' ? Number.POSITIVE_INFINITY : Math.min(
-          RUNNER_CONFIG.maxTimerMs,
-          atGate.remainingMs + RUNNER_CONFIG.gateBonusMs,
-        ),
         passedGateIds: [...atGate.passedGateIds, nextGate.id],
       };
-      onGateAward?.(nextGate.id, current.mode === 'story' ? 0 : current.remainingMs - atGate.remainingMs);
+      onGatePassed?.(nextGate.id);
       unspentMs = Math.max(0, unspentMs - segmentMs);
       continue;
     }
@@ -346,7 +336,6 @@ export function advanceRunner(
         ...atFinish,
         distanceMeters: storyTarget,
         worldDistance: storyTarget / RUNNER_CONFIG.metersPerWorldUnit,
-        remainingMs: Number.POSITIVE_INFINITY,
       };
       const completed = finishRunner(finishState, undefined, 'stage-complete');
       return { state: completed.state, result: completed.result };
@@ -354,7 +343,6 @@ export function advanceRunner(
 
     current = advanceSegment(current, availableMs);
     unspentMs = Math.max(0, unspentMs - availableMs);
-    if (current.mode !== 'story' && current.remainingMs <= EPSILON) return finishRunner(current);
   }
   return { state: current, result: null };
 }
@@ -363,7 +351,7 @@ export function collectPickup(
   state: RunnerSnapshot,
   pickup: { id: string; kind: RunnerPickupKind },
 ): RunnerSnapshot {
-  if (state.phase !== 'running' || (state.mode !== 'story' && state.remainingMs <= 0) || !pickup.id ||
+  if (state.phase !== 'running' || !pickup.id ||
       state.collectedPickupIds.includes(pickup.id)) return state;
 
   const collectedPickupIds = [...state.collectedPickupIds, pickup.id];
@@ -391,13 +379,12 @@ export function collectPickup(
     };
     return { ...boosted, speedUnitsPerSecond: getSpeed(boosted) };
   }
-  // Endless mode only restores time at gates. A stray time pickup cannot bypass that rule.
+  // The clock-shaped pickup is specific to Story mode.
   return state;
 }
 
 export function applyCollision(state: RunnerSnapshot, sliding = false): RunnerSnapshot {
-  if (state.phase !== 'running' || state.protectionRemainingMs > 0 ||
-      (state.mode !== 'story' && state.remainingMs <= 0)) {
+  if (state.phase !== 'running' || state.protectionRemainingMs > 0) {
     return state;
   }
   if (state.giantRemainingMs > 0 || (state.giantRecoveryRemainingMs ?? 0) > 0) return state;
@@ -415,7 +402,7 @@ export function applyCollision(state: RunnerSnapshot, sliding = false): RunnerSn
       ...state,
       hitsTaken: (state.hitsTaken ?? 0) + (state.mode === 'story' ? 1 : 0),
       passiveChargesRemaining: state.passiveChargesRemaining - 1,
-      passiveEffectRemainingMs: 700,
+      passiveEffectRemainingMs: RUNNER_CONFIG.hiyoriGuardEffectMs,
       protectionRemainingMs: state.mode === 'story'
         ? RUNNER_CONFIG.storyHitProtectionMs : RUNNER_CONFIG.protectionMs,
     };
@@ -431,22 +418,19 @@ export function applyCollision(state: RunnerSnapshot, sliding = false): RunnerSn
     };
     return livesRemaining === 0 ? finishRunner(hit, undefined, 'lives-exhausted').state : hit;
   }
-  const remainingMs = Math.max(0, state.remainingMs - getEndlessCollisionPenaltyMs(state.distanceMeters));
   const livesRemaining = Math.max(0, (state.livesRemaining ?? RUNNER_CONFIG.endlessLivesPerRun) - 1);
   const hit: RunnerSnapshot = {
     ...state,
-    remainingMs,
     livesRemaining,
     hitsTaken: (state.hitsTaken ?? 0) + 1,
     staggerRemainingMs: RUNNER_CONFIG.staggerMs,
     protectionRemainingMs: RUNNER_CONFIG.protectionMs,
   };
-  if (livesRemaining === 0) return finishRunner(hit, undefined, 'lives-exhausted').state;
-  return remainingMs === 0 ? finishRunner(hit).state : hit;
+  return livesRemaining === 0 ? finishRunner(hit, undefined, 'lives-exhausted').state : hit;
 }
 
 export function applyPitFall(state: RunnerSnapshot): { state: RunnerSnapshot; blockedByPassive: boolean } {
-  if (state.phase !== 'running' || (state.mode !== 'story' && state.remainingMs <= 0)) {
+  if (state.phase !== 'running') {
     return { state, blockedByPassive: false };
   }
   const passive = getCharacterPassive(state.characterId);
@@ -458,7 +442,7 @@ export function applyPitFall(state: RunnerSnapshot): { state: RunnerSnapshot; bl
         giantRecoveryRemainingMs: 0,
         hitsTaken: (state.hitsTaken ?? 0) + (state.mode === 'story' ? 1 : 0),
         passiveChargesRemaining: state.passiveChargesRemaining - 1,
-        passiveEffectRemainingMs: 700,
+        passiveEffectRemainingMs: RUNNER_CONFIG.hiyoriGuardEffectMs,
         protectionRemainingMs: state.mode === 'story'
           ? RUNNER_CONFIG.storyHitProtectionMs : RUNNER_CONFIG.protectionMs,
         // Freeze the course while the scene returns Hiyori to the safe ground anchor.

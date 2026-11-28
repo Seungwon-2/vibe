@@ -26,11 +26,11 @@ function getRunnerGuideItems(mode: RunnerMode): readonly RunnerGuideItem[] {
       description: '달리면서 모은 코인은 런이 끝날 때 지갑에 한 번 적립됩니다.',
     },
     {
-      icon: '⏱️',
+      icon: endless ? '↗' : '⏱️',
       title: endless ? '보너스 게이트' : '시간 아이템',
       description: endless
-        ? `무한 달리기에서는 게이트를 통과할 때마다 제한 시간이 ${RUNNER_CONFIG.gateBonusMs / 1_000}초 늘어납니다. 시간 회복 아이템은 등장하지 않습니다.`
-        : `스토리 코스의 시간 아이템은 제한 시간 대신 ${RUNNER_CONFIG.storySpeedBoostMs / 1_000}초 동안 속도를 ${Math.round(RUNNER_CONFIG.storySpeedBoostRatio * 100)}% 높여줍니다.`,
+        ? '게이트를 통과할 때마다 달리는 속도가 올라갑니다. 생명을 모두 잃거나 낭떠러지에 떨어지면 달리기가 끝납니다.'
+        : `스토리 코스의 시간 아이템은 ${RUNNER_CONFIG.storySpeedBoostMs / 1_000}초 동안 속도를 ${Math.round(RUNNER_CONFIG.storySpeedBoostRatio * 100)}% 높여줍니다.`,
     },
     {
       icon: '⚡',

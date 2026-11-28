@@ -10,6 +10,11 @@ const validRun = {
 
 describe('API payload validation', () => {
   it('accepts a well-formed endless run', () => expect(validateRunSubmission(validRun)).toEqual(validRun));
+  it('accepts a long endless run accelerated by recurring gates', () => {
+    const run = { ...validRun, distanceMeters: 240_000, durationMs: 575_000,
+      passedGateCount: 120, finishReason: 'pit' };
+    expect(validateRunSubmission(run)).toEqual(run);
+  });
   it.each([
     { ...validRun, playerId: 'spoofed-player' },
     { ...validRun, finishedAtIso: '2026-11-09T12:00:00Z' },

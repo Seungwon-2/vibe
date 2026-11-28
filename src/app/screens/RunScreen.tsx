@@ -4,7 +4,7 @@ import type { CharacterId } from '../../game/characters/characterTypes';
 import { RunnerGame } from '../../game/runner/RunnerGame';
 import { RunnerInputBridge } from '../../game/runner/RunnerInput';
 import { createRunnerSnapshot } from '../../game/runner/RunnerSimulation';
-import type { RunnerFinishOutcome, RunnerMode, RunnerResult, RunnerSnapshot, StoryStageId } from '../../game/runner/runnerTypes';
+import type { RunnerBiomeId, RunnerFinishOutcome, RunnerMode, RunnerResult, RunnerSnapshot, StoryStageId } from '../../game/runner/runnerTypes';
 import type { RunnerEvent } from '../../game/runner/runnerEvents';
 import { CountdownOverlay } from '../components/CountdownOverlay';
 import { PauseOverlay } from '../components/PauseOverlay';
@@ -18,9 +18,11 @@ import type { AudioPreferences } from '../../audio/audioPreferences';
 import { browserRunnerAudio } from '../../audio/RunnerAudioManager';
 import { browserRunnerMusic } from '../../audio/RunnerMusicManager';
 import { getStoryStage } from '../../game/runner/storyConfig';
-import { getBiomeForDistance } from '../../game/visuals/runnerBiomes';
+import { getBiomeById, getBiomeForDistance } from '../../game/visuals/runnerBiomes';
 import type { RunnerActiveSession } from '../../game/runner/runnerSessionTypes';
 import './RunScreen.css';
+
+const BIOME_ENTRY_DURATION_MS = 2_000;
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -56,9 +58,11 @@ export function RunScreen({ characterId, mode = 'endless', storyStageId = null, 
   const [guideOpen, setGuideOpen] = useState(() => !initialSession && tutorialEnabled);
   const [guideVariant, setGuideVariant] = useState<'first-run' | 'pause-review'>(!initialSession && tutorialEnabled ? 'first-run' : 'pause-review');
   const [snapshot, setSnapshot] = useState<RunnerSnapshot>(() => initialSession?.snapshot ?? createRunnerSnapshot(characterId, new Date(), { mode, storyStageId }));
-  const musicId = mode === 'story' && storyStageId
-    ? getStoryStage(storyStageId).biomeId
-    : snapshot.biomeId;
+  const storyBiomeId = mode === 'story' && storyStageId ? getStoryStage(storyStageId).biomeId : null;
+  const musicId = storyBiomeId ?? snapshot.biomeId;
+  const [biomeEntry, setBiomeEntry] = useState<RunnerBiomeId | null>(null);
+  const announcedBiome = useRef<RunnerBiomeId | null>(initialSession ? musicId : null);
+  const visibleBiomeEntry = !paused && snapshot.phase === 'running' ? biomeEntry : null;
   const [countdownValue, setCountdownValue] = useState<number | null>(() => initialSession ? null : 3);
   const [recentBonus, setRecentBonus] = useState<RunnerHudCue | null>(null);
   const [exitConfirmation, setExitConfirmation] = useState(false);
@@ -81,6 +85,12 @@ export function RunScreen({ characterId, mode = 'endless', storyStageId = null, 
     browserRunnerMusic.play(musicId);
   }, [musicId, snapshot.phase]);
 
+  useEffect(() => {
+    if (!biomeEntry) return;
+    const timeout = setTimeout(() => setBiomeEntry(null), BIOME_ENTRY_DURATION_MS);
+    return () => clearTimeout(timeout);
+  }, [biomeEntry]);
+
   function clearBonus(): void {
     if (bonusTimeout.current !== null) clearTimeout(bonusTimeout.current);
     bonusTimeout.current = null;
@@ -102,18 +112,9 @@ export function RunScreen({ characterId, mode = 'endless', storyStageId = null, 
     }, 650);
   }
 
-  function showBonusCue(id: string, kind: 'pickup' | 'gate' | 'speed-boost', awardedMs: number): void {
+  function showBonusCue(cue: RunnerHudCue): void {
     if (bonusTimeout.current !== null) clearTimeout(bonusTimeout.current);
-    setRecentBonus({ id, kind, awardedMs });
-    bonusTimeout.current = setTimeout(() => {
-      bonusTimeout.current = null;
-      setRecentBonus(null);
-    }, 1_200);
-  }
-
-  function showGiantCue(id: string): void {
-    if (bonusTimeout.current !== null) clearTimeout(bonusTimeout.current);
-    setRecentBonus({ id, kind: 'giant' });
+    setRecentBonus(cue);
     bonusTimeout.current = setTimeout(() => {
       bonusTimeout.current = null;
       setRecentBonus(null);
@@ -231,40 +232,30 @@ export function RunScreen({ characterId, mode = 'endless', storyStageId = null, 
       browserRunnerAudio.playEffect('fall');
     } else if (event.type === 'passive-triggered') {
       if (event.passiveId === 'hiyori-guard') browserRunnerAudio.playEffect('hiyori-defense');
-      if (bonusTimeout.current !== null) clearTimeout(bonusTimeout.current);
-      setRecentBonus({
+      showBonusCue({
         id: `passive-${++passiveCueSequence.current}`,
         kind: 'passive-triggered',
         ...(event.passiveId === 'hiyori-guard'
           ? { passiveId: 'hiyori-guard' as const, remainingCharges: event.remainingCharges, trigger: event.trigger }
           : { passiveId: 'toa-ghost-glide' as const, remainingCharges: 0 as const, trigger: 'slide' as const }),
       });
-      bonusTimeout.current = setTimeout(() => {
-        bonusTimeout.current = null;
-        setRecentBonus(null);
-      }, 1_200);
     } else if (event.type === 'pickup' && event.kind === 'coin') {
       browserRunnerAudio.playEffect('coin');
     } else if (event.type === 'pickup' && event.kind === 'speed') {
       browserRunnerAudio.playEffect('time-pickup');
-      if (bonusTimeout.current !== null) clearTimeout(bonusTimeout.current);
-      setRecentBonus({ id: event.pickupId, kind: 'speed-pickup' });
-      bonusTimeout.current = setTimeout(() => {
-        bonusTimeout.current = null;
-        setRecentBonus(null);
-      }, 1_200);
-    } else if (event.type === 'pickup' && event.kind === 'time') {
-      if (event.awardedMs > 0) browserRunnerAudio.playEffect('time-pickup');
-      if (event.awardedMs > 0) showBonusCue(event.pickupId, mode === 'story' ? 'speed-boost' : 'pickup', event.awardedMs);
+      showBonusCue({ id: event.pickupId, kind: 'speed-pickup' });
+    } else if (event.type === 'pickup' && event.kind === 'time' && mode === 'story' && event.awardedMs > 0) {
+      browserRunnerAudio.playEffect('time-pickup');
+      showBonusCue({ id: event.pickupId, kind: 'speed-boost', awardedMs: event.awardedMs });
     } else if (event.type === 'pickup' && event.kind === 'giant') {
       browserRunnerAudio.playEffect('time-pickup');
-      showGiantCue(event.pickupId);
+      showBonusCue({ id: event.pickupId, kind: 'giant' });
     } else if (event.type === 'gate') {
       browserRunnerAudio.playEffect('gate');
       showGateBurst();
       const gateDistanceMeters = Number(event.gateId.slice('gate-'.length));
-      if (event.awardedMs > 0 && !getBiomeForDistance(gateDistanceMeters).hideGateTooltip) {
-        showBonusCue(event.gateId, event.type, event.awardedMs);
+      if (mode === 'endless' && !getBiomeForDistance(gateDistanceMeters).hideGateBonusCue) {
+        showBonusCue({ id: event.gateId, kind: 'gate-speed' });
       }
     }
   }
@@ -287,16 +278,28 @@ export function RunScreen({ characterId, mode = 'endless', storyStageId = null, 
           onSnapshot={(next) => {
             setSnapshot(next);
             if (next.phase === 'paused') setPaused(true);
-            else if (next.phase === 'running') setPaused(false);
+            else if (next.phase === 'running') {
+              setPaused(false);
+              const biomeId = storyBiomeId ?? next.biomeId;
+              if (announcedBiome.current !== biomeId) {
+                announcedBiome.current = biomeId;
+                setBiomeEntry(biomeId);
+              }
+            }
           }}
           initialSession={initialSession}
           onCheckpoint={onCheckpoint}
           onTerminalCheckpoint={onTerminalCheckpoint}
           onFinished={onFinish}
           onEvent={handleEvent} />
-        <div className="run-screen__hud">
+        <div className={`run-screen__hud${visibleBiomeEntry ? ' run-screen__hud--biome-entry' : ''}`}>
           <RunnerHud snapshot={snapshot} character={character} recentBonus={recentBonus}
             onPause={pauseRun} onOpenGuide={openGuideFromPause} pauseButtonRef={pauseButtonRef} />
+          {visibleBiomeEntry && (
+            <div key={visibleBiomeEntry} className="runner-biome-entry" role="status">
+              {getBiomeById(visibleBiomeEntry).landmark}
+            </div>
+          )}
         </div>
         <TouchControls inputBridge={inputBridge}
           disabled={paused || snapshot.phase !== 'running'} />
