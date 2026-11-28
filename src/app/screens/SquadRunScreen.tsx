@@ -3,7 +3,7 @@ import type { AudioPreferences } from '../../audio/audioPreferences';
 import { browserRunnerAudio } from '../../audio/RunnerAudioManager';
 import { browserRunnerMusic } from '../../audio/RunnerMusicManager';
 import { getCharacter } from '../../game/characters/characterCatalog';
-import { getSquadSection } from '../../game/squad/squadCourse';
+import { getSquadStage } from '../../game/squad/squadStages';
 import { formatSquadTime } from '../../game/squad/squadFormat';
 import { SquadGame } from '../../game/squad/SquadGame';
 import { SquadInputBridge } from '../../game/squad/SquadInput';
@@ -77,8 +77,8 @@ export function SquadRunScreen({ setup, onFinish, onExit, audioPreferences, onAu
 
   useEffect(() => {
     if (paused || finished) browserRunnerMusic.pause();
-    else browserRunnerMusic.play(getSquadSection(hud.section).biomeId);
-  }, [hud.section, paused, finished]);
+    else browserRunnerMusic.play(getSquadStage(hud.stageNumber).sections[hud.section - 1].biomeId);
+  }, [hud.stageNumber, hud.section, paused, finished]);
 
   useEffect(() => {
     if (pauseOverlayOpen && !rotateBlocked) window.requestAnimationFrame(() => resumeButtonRef.current?.focus());
@@ -123,7 +123,7 @@ export function SquadRunScreen({ setup, onFinish, onExit, audioPreferences, onAu
     }
   }
 
-  const section = getSquadSection(hud.section);
+  const section = getSquadStage(hud.stageNumber).sections[hud.section - 1];
   return (
     <main className="squad-screen" aria-label={`${character.displayName} 분신 대행진`}>
       <div className="squad-stage" role="region" aria-label="분신 대행진 게임 화면">

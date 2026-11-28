@@ -32,8 +32,9 @@ export const SQUAD_CONFIG = Object.freeze({
   projectilesPerMultishotLevel: 2,
   unitDamage: 1,
   heroFireIntervalMs: 300,
-  heroBaseDamage: 4,
-  heroDamagePerLevel: 0.1,
+  heroBaseDamage: 80, // 4 in the plan; heroes must carry a real share of boss damage for levels to matter (P01-T03)
+  heroDamagePerLevel: 0.2, // 0.1 in the plan; doubled so each level moves boss capacity by about 9%
+
   heroMaxLevel: 10,
   fireRateBonusPerLevel: 0.25,
   damageBonusPerLevel: 0.3,

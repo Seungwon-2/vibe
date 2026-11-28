@@ -1,7 +1,7 @@
 import { CHARACTERS } from '../characters/characterCatalog';
 import type { CharacterId } from '../characters/characterTypes';
 import { SQUAD_CONFIG } from './squadConfig';
-import { SQUAD_COURSE, getSectionForZ } from './squadCourse';
+import { getSectionIndexForZ, getSquadStage } from './squadStages';
 import { HERO_OFFSETS, getFormationRadius } from './squadFormation';
 import { combineSquadPassives } from './squadPassives';
 import { getSquadSkill, skillLevelMultiplier } from './squadSkills';
@@ -48,8 +48,11 @@ function validateSetup(setup: SquadRunSetup): void {
   if (!isIntegerInRange(setup.stageNumber, 1, 10)) fail('stage number must be 1-10');
 }
 
-export function createSquadState(setup: SquadRunSetup, course: SquadCourse = SQUAD_COURSE): SquadState {
+/** Runs the setup's stage course unless a test passes its own course; sections always follow the stage. */
+export function createSquadState(setup: SquadRunSetup, customCourse?: SquadCourse): SquadState {
   validateSetup(setup);
+  const stage = getSquadStage(setup.stageNumber);
+  const course = customCourse ?? stage.course;
   const ids = setup.heroes.map(({ characterId }) => characterId);
   const passive = combineSquadPassives(ids);
   return {
@@ -91,6 +94,7 @@ export function createSquadState(setup: SquadRunSetup, course: SquadCourse = SQU
       .map((wave, waveIndex) => ({ ...wave, id: `wave-${wave.z}`, waveIndex }))
       .sort((left, right) => left.z - right.z),
     buffs: { shieldMs: 0, rapidMs: 0 },
+    sections: stage.sections,
   };
 }
 
@@ -129,6 +133,7 @@ export function getSquadHudSnapshot(state: SquadState): SquadHudSnapshot {
     phase: state.phase,
     units: state.units,
     elapsedMs: state.elapsedMs,
+    stageNumber: state.stageNumber,
     section: state.section,
     upgrades: { ...state.upgrades },
     boss: boss ? { kind: boss.kind, hp: Math.max(0, Math.ceil(boss.hp)), maxHp: boss.maxHp } : null,
@@ -398,7 +403,7 @@ function stepSquad(state: SquadState, dtMs: number, input: SquadInput, events: S
   }
   state.z += C.forwardSpeedMps * dtS;
 
-  const section = getSectionForZ(state.z);
+  const section = getSectionIndexForZ(state.sections, state.z);
   if (section !== state.section) {
     state.section = section;
     events.push({ type: 'section-changed', section });

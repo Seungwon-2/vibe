@@ -3,10 +3,9 @@ import { CHARACTERS } from '../characters/characterCatalog';
 import type { CharacterId } from '../characters/characterTypes';
 import { getBiomeById } from '../visuals/runnerBiomes';
 import {
-  SQUAD_PROJECTILE_STYLES, SQUAD_SECTION_STYLES, getSquadBackFrames, getSquadShadowTexture, type SquadSectionStyle,
+  SQUAD_BIOME_STYLES, SQUAD_PROJECTILE_STYLES, getSquadBackFrames, getSquadShadowTexture, type SquadSectionStyle,
 } from './squadAssets';
 import { SQUAD_CONFIG } from './squadConfig';
-import { getSquadSection } from './squadCourse';
 import { getFormationOffsets } from './squadFormation';
 import type { SquadInputBridge } from './SquadInput';
 import { SQUAD_CAMERA, SQUAD_VIEWPORT, projectSquadPoint, type ProjectedPoint } from './squadProjection';
@@ -249,8 +248,9 @@ export class SquadScene extends Phaser.Scene {
   }
 
   private renderWorld(time: number): void {
-    const style = SQUAD_SECTION_STYLES[this.state.section];
-    const palette = getBiomeById(getSquadSection(this.state.section).biomeId).palette;
+    const { biomeId } = this.state.sections[this.state.section - 1];
+    const style = SQUAD_BIOME_STYLES[biomeId];
+    const palette = getBiomeById(biomeId).palette;
     this.drawScenery(style, palette);
     this.drawGates();
     this.drawCrates();

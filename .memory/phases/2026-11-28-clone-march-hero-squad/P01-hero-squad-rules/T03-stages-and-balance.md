@@ -1,6 +1,6 @@
 # Task: T03 Stages and Balance
 
-## Status: pending
+## Status: done
 
 ## Goal
 스테이지 10개를 정의한다.
@@ -130,6 +130,45 @@ Task: T03-stages-and-balance
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료 (2026-11-28)
+- [x] 검증 통과
+  - `npx vitest run src/game/squad`: 9 files, 95 tests 통과. 밸런스 표 7개와 스테이지 10 약 3분 케이스가 통과했다.
+  - `npm test`: 489 tests 중 팀원의 `App flow > keeps cloud-authenticated runs…` 1개가 부하로 2초를 넘겨 실패했다. `npx vitest run src/App.test.tsx`로 단독 실행하면 14개 모두 통과한다(기존 부하 문제, 분신 대행진과 무관). typecheck, lint 성공.
+- **밸런스 조사 결과** (편성 Rin·Hiyori·Mary, 임시 probe 테스트로 측정 후 삭제)
+  - 처음 수치(영웅 탄 4, +10%/Lv, 스테이지 보스 250×d)로는 greedy가 모든 스테이지·레벨에서 이겼다. 최악 선택 봇도 스테이지 1~8을 이겼다.
+    - 1~9의 게이트(−8~−20)는 사격으로 금방 양수가 된다. 게이트 통과 후 병사가 250~330명(스테이지 10은 999명)이 된다.
+    - 보스 피해의 대부분을 병사가 낸다. 영웅 레벨 1→10의 차이는 보스 처리 능력의 약 9%였다.
+  - 스킬을 준비되는 즉시 쓰는 봇은 Mary 응원(6초 연사 2배)이 보스와 겹치는지에 따라 보스 처리 능력이 2배까지 달라졌다. 스테이지 길이만 재는 셈이라 봇 정책을 바꿨다.
+  - 최종 수치에서 보스 처리 능력(보스 직전 병사 + 보스에 준 피해)은 스테이지 1~9 모두 같다:
+
+    | Lv | 1 | 2 | 3 | 4 | 5 | 6 | 8 | 10 |
+    | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+    | 1~9 | 15328 | 16654 | 17981 | 19307 | 20634 | 21960 | 24613 | 27266 |
+    | 10 | 69146 | 71159 | 73172 | 75184 | 77197 | 79210 | 83236 | 87261 |
+
+    최악 선택 봇은 스테이지 1에서 4896이다.
+  - 그 결과 필요한 레벨은 다음과 같다(재클리어 없이 첫 클리어 보상으로 모두 감당 가능).
+
+    | 스테이지 | 1~6 | 7 | 8 | 9 | 10 |
+    | --- | --- | --- | --- | --- | --- |
+    | 필요 Lv | 1 | 2 | 3 | 4~5 | 5 |
+- **최종 수치와 결정 D10과의 차이**
+
+  | 항목 | 계획(D10) | 최종 |
+  | --- | --- | --- |
+  | `SQUAD_CONFIG.heroBaseDamage` | 4 | **80** |
+  | `SQUAD_CONFIG.heroDamagePerLevel` | 0.1 (+10%/Lv) | **0.2 (+20%/Lv)** |
+  | `SQUAD_CONFIG.heroFireIntervalMs` | 300 | 300 |
+  | `SQUAD_STAGE_TUNING.shortBossBaseHp` | 250 | **6400** (스테이지 1 6400 → 9 19200) |
+  | `SQUAD_STAGE_TUNING.difficultyStep` | 0.25 | 0.25 |
+  | `SQUAD_STAGE_TUNING.finalStageMultiplier` | 1.5 | 1.5 (웨이브·상자·중간 보스) |
+  | `SQUAD_STAGE_TUNING.finalBossHp` | 없음(8000×1.5) | **76000** (새 필드) |
+  | 스킬 표 | — | 변경 없음 |
+- 청사진과 다르게 한 점:
+  - 스테이지 10 최종 보스 HP를 `finalStageMultiplier`와 분리했다(`finalBossHp`). 같은 배율로 맞추려면 배율이 9.5가 되어야 하고, 그러면 웨이브가 950명이 된다.
+  - 밸런스 greedy 봇은 "준비된 스킬 즉시 발동" 대신 "보스가 25m 안이면 준비된 스킬 모두 발동"이다. 이유는 위 조사 결과와 같다.
+  - `SquadSectionDefinition.biomeId`를 `SquadBiomeId`(세 테마)로 좁혔다. `SQUAD_BIOME_STYLES`를 빠짐없이 조회하기 위해서다.
+  - 접촉 테스트(Mary 막기·결계) 적 HP를 999 → 1,000,000으로 올렸다. 영웅 탄이 강해져 접촉 전에 쓰러졌기 때문이다(규칙 검증 의도는 같음).
+  - `getSquadSection`(squadCourse.ts)은 청사진대로 남겼지만, 이제 호출하는 곳이 없다.
+- 알려진 영향: P02-T03 전까지 앱의 임시 브리지는 스테이지 10 Lv1로 시작하므로 최종 보스를 이길 수 없다(설계상 Lv5 필요). P02-T03에서 스테이지 선택으로 바뀐다.
+- commit: see this task's commit in Git history

@@ -7,8 +7,8 @@
 | :--- | :--- | :--- | :--- |
 | T01 | `done ✅` | `SquadRunSetup`(영웅 3명·레벨·스테이지), 영웅 사격, 패시브 합성, 적 명단 2명, 보스 캐릭터 지정. 호출부는 임시 브리지로 유지 | [T01](./T01-hero-squad-state.md) |
 | T02 | `done ✅` | 영웅 스킬 5종(쿨다운·탭 발동), 결계·연사 버프, 피해 이벤트, HUD 스킬 상태 | [T02](./T02-hero-skills.md) |
-| T03 | `in_progress 🔵` | 스테이지 10개(1~9 코스 틀 + 배율, 10 = 기존 3분 코스), 스테이지별 구간·테마, 밸런스 봇 | [T03](./T03-stages-and-balance.md) |
-| T04 | `pending` | `running-action:squad-progress:v1` 진행 저장소, 보상 계산, 레벨업 비용, 경제 검증 | [T04](./T04-progress-store.md) |
+| T03 | `done ✅` | 스테이지 10개(1~9 코스 틀 + 배율, 10 = 기존 3분 코스), 스테이지별 구간·테마, 밸런스 봇 | [T03](./T03-stages-and-balance.md) |
+| T04 | `in_progress 🔵` | `running-action:squad-progress:v1` 진행 저장소, 보상 계산, 레벨업 비용, 경제 검증 | [T04](./T04-progress-store.md) |
 
 ## Progress
-- done: 2/4 (active: T03)
+- done: 3/4 (active: T04)

@@ -1,5 +1,5 @@
 import type { CharacterFrameRef, CharacterId } from '../characters/characterTypes';
-import type { SquadSectionIndex } from './squadTypes';
+import type { SquadBiomeId } from './squadTypes';
 
 export type SquadBackAnimation = 'back-run' | 'back-attack' | 'back-idle';
 
@@ -31,8 +31,8 @@ export const SQUAD_PROJECTILE_STYLES: Readonly<Record<CharacterId, SquadProjecti
 
 export type SquadSectionStyle = Readonly<{ road: number; roadEdge: number; lane: number; rail: number }>;
 
-export const SQUAD_SECTION_STYLES: Readonly<Record<SquadSectionIndex, SquadSectionStyle>> = Object.freeze({
-  1: { road: 0x7d7f95, roadEdge: 0xf1e7f1, lane: 0xfff6ee, rail: 0xffc58f },
-  2: { road: 0x6f8a7f, roadEdge: 0xe6efe6, lane: 0xf4f7ed, rail: 0xf1d98e },
-  3: { road: 0xa9bcd6, roadEdge: 0xf7fbff, lane: 0xffffff, rail: 0xffe8a8 },
+export const SQUAD_BIOME_STYLES: Readonly<Record<SquadBiomeId, SquadSectionStyle>> = Object.freeze({
+  'dawn-city': { road: 0x7d7f95, roadEdge: 0xf1e7f1, lane: 0xfff6ee, rail: 0xffc58f },
+  'moonlit-forest': { road: 0x6f8a7f, roadEdge: 0xe6efe6, lane: 0xf4f7ed, rail: 0xf1d98e },
+  'cloud-skyway': { road: 0xa9bcd6, roadEdge: 0xf7fbff, lane: 0xffffff, rail: 0xffe8a8 },
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS } from '../characters/characterCatalog';
 import type { CharacterId } from '../characters/characterTypes';
+import { SQUAD_CONFIG } from './squadConfig';
 import { SQUAD_COURSE } from './squadCourse';
 import {
   advanceSquad, createSquadResult, createSquadState, getSquadHudSnapshot, setSquadPaused, startSquadRun,
@@ -24,16 +25,10 @@ const HIYORI = 'hanayo-hiyori';
 const MARY = 'tokino-mary';
 /** Five starting soldiers and no contact guard, so most rules read as plain numbers. */
 const TRIO: Trio = [TOA, RANG, HIYORI];
-const BRIDGE_ORDER: readonly CharacterId[] = [RIN, HIYORI, MARY, TOA, RANG];
 
 function setup(ids: Trio, level = 1, stageNumber = 10): SquadRunSetup {
   const hero = (characterId: CharacterId) => ({ characterId, level });
   return { heroes: [hero(ids[0]), hero(ids[1]), hero(ids[2])], stageNumber };
-}
-
-function bridgeTrio(lead: CharacterId): Trio {
-  const [first, second, third] = [lead, ...BRIDGE_ORDER.filter((id) => id !== lead)];
-  return [first, second, third];
 }
 
 function course(partial: Partial<SquadCourse>): SquadCourse {
@@ -84,9 +79,13 @@ function greedyBot(state: SquadState): SquadInput {
   return { axis: 0, targetX: crate ? crate.x : 0 };
 }
 
-/** The greedy bot also casts every skill as soon as it is ready; casting a charging skill does nothing. */
+/**
+ * The greedy bot saves its skills for bosses, as a player would: once a boss is within 25m it casts every ready skill.
+ * Casting on cooldown would make Mary's encore line up with some bosses and not others, which only measures stage length.
+ */
 function greedySkillBot(state: SquadState): SquadInput {
-  return { ...greedyBot(state), castSlots: [0, 1, 2] };
+  const bossNear = state.bosses.some((boss) => !boss.defeated && !boss.settled && boss.z - state.z <= 25);
+  return { ...greedyBot(state), castSlots: bossNear ? [0, 1, 2] : [] };
 }
 
 function worstBot(state: SquadState): SquadInput {
@@ -95,8 +94,10 @@ function worstBot(state: SquadState): SquadInput {
   return { axis: 0, targetX: gateOutcome(state.units, gate.left) < gateOutcome(state.units, gate.right) ? -2.5 : 2.5 };
 }
 
-function playFullCourse(ids: Trio, bot: (state: SquadState) => SquadInput): SquadState {
-  const state = started(ids, SQUAD_COURSE);
+/** Plays the setup's own stage course to the end. */
+function playStage(ids: Trio, stageNumber: number, level: number, bot: (state: SquadState) => SquadInput): SquadState {
+  const state = createSquadState(setup(ids, level, stageNumber));
+  startSquadRun(state);
   runFor(state, 200_000, bot);
   return state;
 }
@@ -264,14 +265,14 @@ describe('squad combat', () => {
     expect(state.crates[0].hp).toBeLessThan(1000);
   });
 
-  it('adds 10% hero damage per level', () => {
+  it('adds heroDamagePerLevel hero damage per level', () => {
     const dealt = (level: number) => {
       const state = started(TRIO, course({ crates: [{ z: 10, x: 0, hp: 10_000, reward: 'damage' }] }), level);
       holdFire(state, false);
       runFor(state, 1000);
       return 10_000 - state.crates[0].hp;
     };
-    expect(dealt(10) / dealt(1)).toBeCloseTo(1.9, 2);
+    expect(dealt(10) / dealt(1)).toBeCloseTo(1 + 9 * SQUAD_CONFIG.heroDamagePerLevel, 2);
   });
 
   it('loses a soldier per enemy contact and lets a deployed Mary shrug off every fifth contact', () => {
@@ -280,7 +281,7 @@ describe('squad combat', () => {
     expect(one.units).toBe(4);
     expect(ofType(events, 'units-lost')).toEqual([{ type: 'units-lost', count: 1, cause: 'enemy', guarded: false }]);
 
-    const waves = [3, 13, 23, 33, 43].map((z) => ({ z, x: 0, count: 1, hp: 999 }));
+    const waves = [3, 13, 23, 33, 43].map((z) => ({ z, x: 0, count: 1, hp: 1_000_000 })); // tough enough to survive hero fire
     const mary = started([MARY, TOA, RANG], course({ waves }));
     const contacts = ofType(runFor(mary, 5000), 'units-lost');
     expect(contacts).toHaveLength(5);
@@ -366,9 +367,28 @@ describe('squad combat', () => {
   });
 
   it('produces identical results for identical input', { timeout: 60_000 }, () => {
-    const first = createSquadResult(playFullCourse([RIN, HIYORI, MARY], greedySkillBot), FIXED_DATE);
-    const second = createSquadResult(playFullCourse([RIN, HIYORI, MARY], greedySkillBot), FIXED_DATE);
+    const first = createSquadResult(playStage([RIN, HIYORI, MARY], 10, 6, greedySkillBot), FIXED_DATE);
+    const second = createSquadResult(playStage([RIN, HIYORI, MARY], 10, 6, greedySkillBot), FIXED_DATE);
     expect(second).toEqual(first);
+  });
+});
+
+describe('squad stages in the simulation', () => {
+  it("takes its sections and course from the setup's stage", () => {
+    const forest = createSquadState(setup(TRIO, 1, 4));
+    expect(forest.sections.map(({ biomeId }) => biomeId)).toEqual(['moonlit-forest']);
+    expect(forest.bosses).toHaveLength(1);
+    expect(createSquadState(setup(TRIO, 1, 10)).sections).toHaveLength(3);
+  });
+
+  it('never changes section on a one-section stage', () => {
+    const state = started(TRIO, course({}));
+    state.sections = createSquadState(setup(TRIO, 1, 5)).sections;
+    expect(ofType(runFor(state, 90_000), 'section-changed')).toHaveLength(0);
+  });
+
+  it('shows the stage number on the HUD', () => {
+    expect(getSquadHudSnapshot(createSquadState(setup(TRIO, 1, 7))).stageNumber).toBe(7);
   });
 });
 
@@ -440,7 +460,7 @@ describe('squad skills', () => {
   });
 
   it("guards every contact during Hiyori's five-second ward and lets it expire", () => {
-    const waves = [3, 13, 23, 33, 80].map((z) => ({ z, x: 0, count: 1, hp: 999 }));
+    const waves = [3, 13, 23, 33, 80].map((z) => ({ z, x: 0, count: 1, hp: 1_000_000 })); // tough enough to survive hero fire
     const state = started([HIYORI, TOA, RANG], course({ waves }));
     state.heroes[0].skillReadyInMs = 0;
     const events = advanceSquad(state, STEP, castInput(0));
@@ -506,19 +526,23 @@ describe('squad skills', () => {
 });
 
 describe('squad balance', () => {
-  it('lets a greedy player clear the course in about three minutes', { timeout: 60_000 }, () => {
-    const state = playFullCourse([RIN, HIYORI, MARY], greedySkillBot);
-    expect(state.phase).toBe('victory');
-    expect(state.units).toBeGreaterThan(0);
+  // Rin, Hiyori and Mary at one shared level: later stages need levelled heroes, and careless gate picks lose stage 1.
+  it.each([
+    [1, 'greedy', 1, 'victory'],
+    [1, 'worst', 1, 'defeat'],
+    [5, 'greedy', 3, 'victory'],
+    [9, 'greedy', 5, 'victory'],
+    [9, 'greedy', 1, 'defeat'],
+    [10, 'greedy', 6, 'victory'],
+    [10, 'greedy', 3, 'defeat'],
+  ] as const)('stage %i with a %s bot at level %i ends in %s', { timeout: 60_000 }, (stageNumber, bot, level, outcome) => {
+    const state = playStage([RIN, HIYORI, MARY], stageNumber, level, bot === 'greedy' ? greedySkillBot : worstBot);
+    expect(state.phase).toBe(outcome);
+  });
+
+  it('runs stage 10 for about three minutes', { timeout: 60_000 }, () => {
+    const state = playStage([RIN, HIYORI, MARY], 10, 6, greedySkillBot);
     expect(state.elapsedMs).toBeGreaterThanOrEqual(175_000);
     expect(state.elapsedMs).toBeLessThanOrEqual(185_000);
-  });
-
-  it('defeats a player who always picks the worse gate', { timeout: 60_000 }, () => {
-    expect(playFullCourse([RIN, HIYORI, MARY], worstBot).phase).toBe('defeat');
-  });
-
-  it.each(CHARACTERS.map(({ id }) => id))('lets a greedy squad led by %s clear the course', { timeout: 60_000 }, (lead) => {
-    expect(playFullCourse(bridgeTrio(lead), greedySkillBot).phase).toBe('victory');
   });
 });

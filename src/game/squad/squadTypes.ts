@@ -31,8 +31,9 @@ export type SquadCourse = Readonly<{
   crates: readonly SquadCrateSpec[];
   bosses: readonly SquadBossSpec[];
 }>;
+export type SquadBiomeId = Extract<RunnerBiomeId, 'dawn-city' | 'moonlit-forest' | 'cloud-skyway'>;
 export type SquadSectionDefinition = Readonly<{
-  index: SquadSectionIndex; biomeId: RunnerBiomeId; startZ: number; label: string;
+  index: SquadSectionIndex; biomeId: SquadBiomeId; startZ: number; label: string;
 }>;
 
 export type SquadGatePair = {
@@ -74,6 +75,7 @@ export type SquadState = {
   projectiles: SquadProjectile[];
   pendingWaves: SquadPendingWave[]; // sorted by z, removed when spawned
   buffs: { shieldMs: number; rapidMs: number }; // time left on Hiyori's ward and Mary's encore
+  sections: readonly SquadSectionDefinition[]; // this stage's sections; stages 1-9 have one
 };
 
 export type SquadInput = Readonly<{ axis: -1 | 0 | 1; targetX: number | null; castSlots?: readonly SquadHeroSlot[] }>;
@@ -93,7 +95,7 @@ export type SquadEvent =
   | { type: 'damage'; targetId: string; kind: 'enemy' | 'crate' | 'boss'; amount: number; x: number; z: number; source: 'shot' | 'skill' };
 
 export type SquadHudSnapshot = Readonly<{
-  phase: SquadPhase; units: number; elapsedMs: number; section: SquadSectionIndex;
+  phase: SquadPhase; units: number; elapsedMs: number; stageNumber: number; section: SquadSectionIndex;
   upgrades: Readonly<SquadUpgradeLevels>;
   boss: Readonly<{ kind: 'mid' | 'final'; hp: number; maxHp: number }> | null;
   skills: readonly Readonly<{ slot: SquadHeroSlot; characterId: CharacterId; skillId: SquadSkillId; readyInMs: number; cooldownMs: number }>[];

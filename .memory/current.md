@@ -7,7 +7,7 @@
 [P01 Hero Squad Rules](./phases/2026-11-28-clone-march-hero-squad/P01-hero-squad-rules/phase.md)
 
 ## Active Task
-[T03 Stages and Balance](./phases/2026-11-28-clone-march-hero-squad/P01-hero-squad-rules/T03-stages-and-balance.md)
+[T04 Progress Store](./phases/2026-11-28-clone-march-hero-squad/P01-hero-squad-rules/T04-progress-store.md)
 
 ## Status
 - 결정 D01~D10은 [결정 파일](./decisions/2026-11-28-clone-march-hero-squad.md)에 있다. 계획은 P01 규칙 4개 Task, P02 화면 4개 Task다(2026-11-28).
@@ -16,10 +16,13 @@
   - 앱은 임시 브리지(`bridgeSquadSetup`, 스테이지 10, Lv1)로 기존 흐름을 유지한다.
   - 씬은 아직 첫 영웅 텍스처 하나로 부대 전체를 그린다(P02-T01에서 교체).
 - P01-T02 완료(2026-11-28): 스킬 5종(`squadSkills.ts`)이 `SquadInput.castSlots`로 발동한다. 결계·응원 버프, `skill-cast`/`damage` 이벤트, HUD `skills`가 있다. 화면 카드는 아직 없다(P02-T02).
+- P01-T03 완료(2026-11-28)
+  - 스테이지 10개(`squadStages.ts`)를 만들었다. 밸런스 때문에 영웅 탄 80, +20%/Lv, 보스 HP 6400×d, 스테이지 10 최종 보스 76000으로 조정했다(D10과 다름, 수치는 T03 Progress).
+  - 임시 브리지(스테이지 10 Lv1)로는 이제 최종 보스를 이길 수 없다. P02-T03에서 해소된다.
 - 이전 계획 [분신 대행진 (Clone March) 모드](./plans/2026-11-27-clone-march-mode.md)는 완료되었고 GitHub `namgung`(8e394d4)에 push되어 있다. 후속 제안(Hiyori 패시브 강도, 난간 표현, 음악 실청)은 미구현이다.
 - 이 PC는 부하가 높으면 기존 테스트 일부가 기본 5초 제한을 넘겨 실패할 수 있다. `npx vitest run --testTimeout=20000`으로 실제 실패인지 먼저 구분한다.
 - Branch: `namgung`. `project02`에는 커밋·push하지 않는다(push 시 자동 배포). 원격 push는 사용자가 요청할 때만 한다.
 - 이 포인터는 `namgung` 전용이다. `project02`의 이전 포인터는 팀원의 [Runner Feedback Recovery P03-T04](./phases/2026-11-12-runner-feedback-recovery/P03-runtime-and-release-check/T04-feedback-regression-and-release.md)(미완료)이며, `project02`와 합칠 때 이 파일은 충돌할 수 있다.
 
 ## Next Step (IMPORTANT)
-T03 청사진을 읽고 `src/game/squad/squadStages.ts`(`getSquadStage`, 스테이지 1~9 템플릿·배율, 스테이지 10)를 만든 뒤, 시뮬레이션·씬·HUD가 스테이지 구간을 따르게 하고 밸런스 표 7개를 맞춘다.
+T04 청사진을 읽고 `src/game/squad/squadEconomy.ts`(보상·레벨업 비용)와 `src/services/SquadProgressStore.ts`(진행 저장소)를 만든다.

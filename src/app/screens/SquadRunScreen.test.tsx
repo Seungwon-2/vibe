@@ -20,7 +20,7 @@ vi.mock('../../game/squad/SquadGame', () => ({
 import { SquadRunScreen } from './SquadRunScreen';
 
 const RUNNING_HUD: SquadHudSnapshot = {
-  phase: 'running', units: 23, elapsedMs: 65_000, section: 2,
+  phase: 'running', units: 23, elapsedMs: 65_000, stageNumber: 10, section: 2,
   upgrades: { fireRate: 1, damage: 0, multishot: 2 },
   boss: { kind: 'final', hp: 1200, maxHp: 2500 },
   skills: [],

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS } from '../characters/characterCatalog';
-import { SQUAD_PROJECTILE_STYLES, SQUAD_SECTION_STYLES, getSquadBackFrames, getSquadShadowTexture } from './squadAssets';
+import { SQUAD_BIOME_STYLES, SQUAD_PROJECTILE_STYLES, getSquadBackFrames, getSquadShadowTexture } from './squadAssets';
 
 const publicFile = (url: string) => path.join(process.cwd(), 'public', url);
 
@@ -29,8 +29,8 @@ describe('squad assets', () => {
     }
   });
 
-  it('defines a projectile style for every character and a road style for every section', () => {
+  it('defines a projectile style for every character and a road style for every stage theme', () => {
     for (const { id } of CHARACTERS) expect(SQUAD_PROJECTILE_STYLES[id]).toBeDefined();
-    expect(Object.keys(SQUAD_SECTION_STYLES)).toEqual(['1', '2', '3']);
+    expect(Object.keys(SQUAD_BIOME_STYLES)).toEqual(['dawn-city', 'moonlit-forest', 'cloud-skyway']);
   });
 });
