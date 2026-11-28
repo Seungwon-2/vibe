@@ -23,7 +23,11 @@ const RUNNING_HUD: SquadHudSnapshot = {
   phase: 'running', units: 23, elapsedMs: 65_000, stageNumber: 10, section: 2,
   upgrades: { fireRate: 1, damage: 0, multishot: 2 },
   boss: { kind: 'final', hp: 1200, maxHp: 2500 },
-  skills: [],
+  skills: [
+    { slot: 0, characterId: 'player-default', skillId: 'rin-cloud-storm', readyInMs: 0, cooldownMs: 20_000 },
+    { slot: 1, characterId: 'hanayo-hiyori', skillId: 'hiyori-blossom-ward', readyInMs: 0, cooldownMs: 25_000 },
+    { slot: 2, characterId: 'tokino-mary', skillId: 'mary-encore', readyInMs: 4200, cooldownMs: 22_000 },
+  ],
 };
 const SETUP: SquadRunSetup = {
   heroes: [
@@ -77,11 +81,53 @@ describe('SquadRunScreen', () => {
     renderScreen();
     act(() => gameMock.props!.onHud(RUNNING_HUD));
     expect(screen.getByText('23')).toBeInTheDocument();
-    expect(screen.getByText('2구간 · 달빛 숲길')).toBeInTheDocument();
+    expect(screen.getByText('스테이지 10 · 2구간 달빛 숲길')).toBeInTheDocument();
     expect(screen.getByText('최종 보스')).toBeInTheDocument();
     expect(screen.getByText('1200')).toBeInTheDocument();
     expect(screen.getByLabelText('경과 시간')).toHaveTextContent('1:05');
     expect(musicMock.play).toHaveBeenLastCalledWith('moonlit-forest');
+  });
+
+  it('labels a one-section stage with its number and theme', () => {
+    renderScreen();
+    act(() => gameMock.props!.onHud({ ...RUNNING_HUD, stageNumber: 4, section: 1 }));
+    expect(screen.getByText('스테이지 4 · 달빛 숲길')).toBeInTheDocument();
+  });
+
+  it('shows three skill cards and keeps a charging one disabled with seconds left', () => {
+    renderScreen();
+    act(() => gameMock.props!.onHud(RUNNING_HUD));
+    expect(screen.getByRole('group', { name: '영웅 스킬' }).querySelectorAll('button')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: '린 구름 폭풍 사용 가능' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '히요리 벚꽃 결계 사용 가능' })).toBeEnabled();
+    const charging = screen.getByRole('button', { name: '메리 음표 응원 5초 후' });
+    expect(charging).toBeDisabled();
+    expect(charging).toHaveTextContent('5');
+  });
+
+  it('requests a cast through the input bridge when a ready card is tapped', () => {
+    renderScreen();
+    act(() => gameMock.props!.onHud(RUNNING_HUD));
+    fireEvent.click(screen.getByRole('button', { name: '린 구름 폭풍 사용 가능' }));
+    expect(gameMock.props!.inputBridge.read().castSlots).toEqual([0]);
+  });
+
+  it('casts with number keys, but not while paused or charging', () => {
+    renderScreen();
+    act(() => gameMock.props!.onHud(RUNNING_HUD));
+    fireEvent.keyDown(window, { key: '2', code: 'Digit2' });
+    fireEvent.keyDown(window, { key: '3', code: 'Digit3' });
+    expect(gameMock.props!.inputBridge.read().castSlots).toEqual([1]);
+    fireEvent.keyDown(window, { key: 'p', code: 'KeyP' });
+    fireEvent.keyDown(window, { key: '1', code: 'Digit1' });
+    expect(gameMock.props!.inputBridge.read().castSlots).toBeUndefined();
+    expect(screen.getByRole('button', { name: '린 구름 폭풍 사용 가능' })).toBeDisabled();
+  });
+
+  it('plays a sound when a skill is cast', () => {
+    renderScreen();
+    act(() => gameMock.props!.onEvent({ type: 'skill-cast', slot: 0, characterId: 'player-default', skillId: 'rin-cloud-storm' }));
+    expect(audioMock.playEffect).toHaveBeenCalledWith('jump');
   });
 
   it('pauses from the HUD button and resumes from the overlay', () => {

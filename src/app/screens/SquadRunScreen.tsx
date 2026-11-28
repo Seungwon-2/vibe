@@ -3,17 +3,20 @@ import type { AudioPreferences } from '../../audio/audioPreferences';
 import { browserRunnerAudio } from '../../audio/RunnerAudioManager';
 import { browserRunnerMusic } from '../../audio/RunnerMusicManager';
 import { getCharacter } from '../../game/characters/characterCatalog';
+import { SQUAD_HERO_SHORT_NAMES } from '../../game/squad/squadAssets';
+import { getSquadSkill } from '../../game/squad/squadSkills';
 import { getSquadStage } from '../../game/squad/squadStages';
 import { formatSquadTime } from '../../game/squad/squadFormat';
 import { SquadGame } from '../../game/squad/SquadGame';
 import { SquadInputBridge } from '../../game/squad/SquadInput';
 import { createSquadState, getSquadHudSnapshot } from '../../game/squad/squadSimulation';
-import type { SquadEvent, SquadHudSnapshot, SquadResult, SquadRunSetup } from '../../game/squad/squadTypes';
+import type { SquadEvent, SquadHeroSlot, SquadHudSnapshot, SquadResult, SquadRunSetup } from '../../game/squad/squadTypes';
 import { AudioSettingsDialog } from '../components/AudioSettingsDialog';
 import { CountdownOverlay } from '../components/CountdownOverlay';
 import './SquadRunScreen.css';
 
 const HIT_SOUND_GAP_MS = 120;
+const SKILL_KEYS = ['Digit1', 'Digit2', 'Digit3'] as const;
 
 export type SquadRunScreenProps = {
   setup: SquadRunSetup;
@@ -51,6 +54,7 @@ export function SquadRunScreen({ setup, onFinish, onExit, audioPreferences, onAu
   const paused = userPaused || rotateBlocked || settingsOpen || exitConfirmation;
   const pauseOverlayOpen = (userPaused || rotateBlocked) && !settingsOpen && !exitConfirmation;
   const finished = hud.phase === 'victory' || hud.phase === 'defeat';
+  const canCast = (slot: number): boolean => !paused && hud.phase === 'running' && (hud.skills[slot]?.readyInMs ?? 1) <= 0;
 
   useEffect(() => {
     const media = typeof window.matchMedia === 'function' ? window.matchMedia('(orientation: landscape)') : null;
@@ -91,6 +95,13 @@ export function SquadRunScreen({ setup, onFinish, onExit, audioPreferences, onAu
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.repeat || event.defaultPrevented || isEditableTarget(event.target) || finished) return;
+      const skillSlot = SKILL_KEYS.indexOf(event.code as (typeof SKILL_KEYS)[number]);
+      if (skillSlot >= 0) {
+        if (!canCast(skillSlot)) return;
+        event.preventDefault();
+        inputBridge.requestCast(skillSlot as SquadHeroSlot);
+        return;
+      }
       if (event.key === 'Escape') {
         event.preventDefault();
         if (exitConfirmation) setExitConfirmation(false);
@@ -106,7 +117,7 @@ export function SquadRunScreen({ setup, onFinish, onExit, audioPreferences, onAu
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [exitConfirmation, finished, rotateBlocked, settingsOpen, userPaused]);
+  });
 
   function handleEvent(event: SquadEvent): void {
     if (event.type === 'gate-passed') {
@@ -120,10 +131,16 @@ export function SquadRunScreen({ setup, onFinish, onExit, audioPreferences, onAu
       browserRunnerAudio.playEffect('time-pickup');
     } else if (event.type === 'boss-defeated' && event.kind === 'mid') {
       browserRunnerAudio.playEffect('double-jump');
+    } else if (event.type === 'skill-cast') {
+      browserRunnerAudio.playEffect('jump');
     }
   }
 
-  const section = getSquadStage(hud.stageNumber).sections[hud.section - 1];
+  const stage = getSquadStage(hud.stageNumber);
+  const section = stage.sections[hud.section - 1];
+  const stageLabel = stage.sections.length > 1
+    ? `스테이지 ${hud.stageNumber} · ${hud.section}구간 ${section.label}`
+    : `스테이지 ${hud.stageNumber} · ${section.label}`;
   return (
     <main className="squad-screen" aria-label={`${character.displayName} 분신 대행진`}>
       <div className="squad-stage" role="region" aria-label="분신 대행진 게임 화면">
@@ -135,7 +152,7 @@ export function SquadRunScreen({ setup, onFinish, onExit, audioPreferences, onAu
           <div className="squad-hud__top">
             <button type="button" className="squad-hud__pause" aria-label="일시정지"
               disabled={finished} onClick={() => setUserPaused(true)}>Ⅱ</button>
-            <span className="squad-hud__section">{hud.section}구간 · {section.label}</span>
+            <span className="squad-hud__section">{stageLabel}</span>
             <span className="squad-hud__time" aria-label="경과 시간">{formatSquadTime(hud.elapsedMs)}</span>
           </div>
           <div className="squad-hud__units" aria-live="polite">부대 <strong>{hud.units}</strong></div>
@@ -153,6 +170,26 @@ export function SquadRunScreen({ setup, onFinish, onExit, audioPreferences, onAu
               <strong>{hud.boss.hp}</strong>
             </div>
           )}
+        </div>
+        <div className="squad-skills" role="group" aria-label="영웅 스킬">
+          {hud.skills.map((skill) => {
+            const definition = getSquadSkill(skill.characterId);
+            const ready = skill.readyInMs <= 0;
+            const seconds = Math.ceil(skill.readyInMs / 1000);
+            const name = SQUAD_HERO_SHORT_NAMES[skill.characterId];
+            return (
+              <button key={skill.slot} type="button" className={`squad-skill${ready ? ' is-ready' : ''}`}
+                disabled={!canCast(skill.slot)}
+                aria-label={`${name} ${definition.name} ${ready ? '사용 가능' : `${seconds}초 후`}`}
+                style={{ '--skill-ready': String(1 - skill.readyInMs / skill.cooldownMs) } as React.CSSProperties}
+                onClick={() => inputBridge.requestCast(skill.slot)}>
+                <img src={`/assets/character/selector-art/roster/${skill.characterId}-face.webp`} alt="" draggable={false} />
+                <span className="squad-skill__name">{definition.name}</span>
+                {!ready && <span className="squad-skill__cooldown" aria-hidden="true">{seconds}</span>}
+                <kbd aria-hidden="true">{skill.slot + 1}</kbd>
+              </button>
+            );
+          })}
         </div>
         {countdown !== null && <CountdownOverlay value={countdown} />}
         {pauseOverlayOpen && (

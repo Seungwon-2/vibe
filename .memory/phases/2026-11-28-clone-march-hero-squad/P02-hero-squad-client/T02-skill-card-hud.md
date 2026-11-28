@@ -1,6 +1,6 @@
 # Task: T02 Skill Card HUD
 
-## Status: pending
+## Status: done
 
 ## Goal
 `SquadRunScreen`에 하단 스킬 카드 3장을 추가한다(영웅 얼굴, 스킬 이름, 원형 쿨다운). 탭하거나 키보드 1·2·3을 누르면 스킬을 요청하고, 상단 HUD는 스테이지 번호를 보여 준다. 플레이어가 스킬을 직접 고르는 전투 방식(D03)을 화면에서 완성한다.
@@ -98,6 +98,13 @@ Task: T02-skill-card-hud
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료 (2026-11-28)
+- [x] 검증 통과
+  - `SquadRunScreen.test.tsx`: 16 tests 통과(스킬·라벨 5개 추가, 기존 라벨 기대값 갱신)
+  - `npm test`: 76 files, 517 tests 통과. typecheck, lint 성공.
+- 청사진과 다르게 한 점:
+  - 카드 폭은 화면 전체를 3등분하지 않고 `repeat(3, 21cqw)` 가운데 정렬로 줄였다. 3등분하면 카드 한 장이 약 160px 높이가 되어 부대 뒷줄(화면 y 약 780~810)을 가린다. 글자도 이름 2.6cqw, 남은 초 6cqw로 줄였다.
+  - 카드·키 발동 조건은 `!paused && hud.phase === 'running' && readyInMs <= 0`(`canCast`)이다. `phase` 조건이 카운트다운과 종료를 함께 막는다.
+  - 키보드 효과는 `canCast`가 매 렌더 바뀌므로 의존성 배열 없이 매 렌더 다시 등록한다.
+  - `SquadScene.publishHud`에 "스킬 준비 상태가 바뀌면 즉시 HUD 전송" 조건을 넣었다. 카드가 최대 250ms 늦게 켜지는 일을 막는다.
+- commit: see this task's commit in Git history

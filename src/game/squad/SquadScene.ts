@@ -291,7 +291,9 @@ export class SquadScene extends Phaser.Scene {
     const changed = !previous || previous.units !== next.units || previous.section !== next.section
       || previous.phase !== next.phase || previous.boss?.hp !== next.boss?.hp
       || previous.upgrades.fireRate !== next.upgrades.fireRate || previous.upgrades.damage !== next.upgrades.damage
-      || previous.upgrades.multishot !== next.upgrades.multishot;
+      || previous.upgrades.multishot !== next.upgrades.multishot
+      // A skill becoming ready or being cast updates its card at once rather than on the next interval.
+      || previous.skills.some((skill, slot) => (skill.readyInMs <= 0) !== (next.skills[slot].readyInMs <= 0));
     if (!force && !changed && this.hudElapsedMs < HUD_INTERVAL_MS) return;
     this.lastHud = next;
     this.hudElapsedMs = 0;
