@@ -1,6 +1,6 @@
 # Task: T03 Stage, Formation and Result Flow
 
-## Status: pending
+## Status: done
 
 ## Goal
 분신 대행진의 화면 흐름을 완성한다.
@@ -200,6 +200,17 @@ Task: T03-stage-formation-result-flow
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료 (2026-11-28)
+- [x] 검증 통과
+  - `npx vitest run src/app src/App.test.tsx`: 25 files, 126 tests 통과
+  - `npm test`: 77 files, 515 tests 통과. typecheck, lint, build 성공.
+  - 메인 청크는 619 → 635 kB로 늘었다. 스테이지·편성 화면과 규칙 모듈이 들어갔고, Phaser는 여전히 별도 청크다.
+  - `git diff project02 -- src/app/screens/CharacterSelect.tsx src/app/screens/CharacterSelect.test.tsx`: 출력 없음
+- 청사진과 다르게 한 점:
+  - 진행 저장소의 편성 타입 이름을 `SquadFormation` → `SquadHeroFormation`으로 바꿨다. 새 화면 컴포넌트 `SquadFormation`과 App에서 이름이 겹치기 때문이다.
+  - 모드 선택에서 분신 대행진을 고르면, 저장소를 다시 읽고 가장 높은 해금 스테이지를 기본 선택으로 둔다(이어하기 느낌).
+  - 결과 화면 전용 CSS `SquadResultScreen.css`를 추가했다(영웅 얼굴 줄, 보상 배지).
+  - 보스 수 표시는 `n === 10 ? 3 : 1` 대신 `getSquadStage(n).course.bosses.length`를 쓴다.
+  - `ModeSelect`의 분신 대행진 카드 문구를 "3분 · 보스 3체"에서 "영웅 3명 · 스테이지 10개"로 바꿨다. 1~9 스테이지는 약 1분, 보스 1체라 옛 문구가 틀리게 된다.
+  - App 흐름 테스트는 청사진 흐름에 이어 "스테이지 2 결과 → 스테이지 선택 → 모드 선택 → 끝없는 달리기 문구"까지 확인해 러너 회귀를 함께 본다.
+- commit: see this task's commit in Git history

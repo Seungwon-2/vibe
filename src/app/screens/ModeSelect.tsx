@@ -33,8 +33,8 @@ export function ModeSelect({ onSelect, onBack }: ModeSelectProps): React.JSX.Ele
             <span className="mode-option__art" aria-hidden="true"><span className="mode-option__icon">⁂</span><span className="mode-option__art-label">CLONE MARCH</span></span>
             <span className="mode-option__eyebrow">분신 부대 지휘</span>
             <strong>분신 대행진</strong>
-            <span className="mode-option__description">게이트로 분신을 늘리고, 몰려오는 그림자를 물리치며 3분 코스를 돌파하세요.</span>
-            <span className="mode-option__details"><span>⏱ 3분</span><span>👑 보스 3체</span><b aria-hidden="true">출발하기 →</b></span>
+            <span className="mode-option__description">영웅 3명과 분신 부대로 스테이지를 돌파하고, 보상으로 영웅을 키워 보세요.</span>
+            <span className="mode-option__details"><span>🦸 영웅 3명</span><span>🏁 스테이지 10개</span><b aria-hidden="true">출발하기 →</b></span>
           </button>
         </div>
         <button className="progression-secondary" type="button" onClick={onBack}>← 타이틀로</button>

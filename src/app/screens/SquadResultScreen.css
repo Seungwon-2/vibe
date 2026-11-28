@@ -1,0 +1,47 @@
+.squad-result-heroes {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.squad-result-heroes li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.squad-result-heroes img {
+  width: 44px;
+  height: 44px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 4px 12px rgb(64 48 93 / 18%);
+}
+
+.squad-result-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.squad-result-rewards li {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #fff4d2;
+  color: #6b4b00;
+  font-weight: 800;
+}
+
+.squad-result-rewards li.is-unlock {
+  background: #e3f6ea;
+  color: #22693f;
+}

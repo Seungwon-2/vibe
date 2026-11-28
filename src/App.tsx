@@ -2,7 +2,9 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { CharacterSelect } from './app/screens/CharacterSelect';
 import { MainMenu } from './app/screens/MainMenu';
 import { ModeSelect, type ModeSelectChoice } from './app/screens/ModeSelect';
+import { SquadFormation } from './app/screens/SquadFormation';
 import { SquadResultScreen } from './app/screens/SquadResultScreen';
+import { SquadStageSelect } from './app/screens/SquadStageSelect';
 import { RankingScreen } from './app/screens/RankingScreen';
 import { PersonalHistoryScreen } from './app/screens/PersonalHistoryScreen';
 import { RunResult } from './app/screens/RunResult';
@@ -33,8 +35,9 @@ import { ResumeSessionDialog } from './app/components/ResumeSessionDialog';
 import { moveDirectionalFocus } from './app/keyboardNavigation';
 import { browserRunnerSessionStore, getSessionStoreWarning } from './services/RunnerSessionStore';
 import type { RunnerActiveSession, RunnerSessionEnvelope, RunnerSessionScope, RunnerTerminalSession } from './game/runner/runnerSessionTypes';
+import { SQUAD_STAGE_COUNT } from './game/squad/squadStages';
 import type { SquadResult, SquadRunSetup } from './game/squad/squadTypes';
-import { browserSquadRecordStore, type SquadRecordDecision } from './services/SquadRecordStore';
+import { browserSquadProgressStore, type SquadHeroFormation, type SquadSettlement } from './services/SquadProgressStore';
 
 const RunScreen = lazy(async () => {
   const module = await import('./app/screens/RunScreen');
@@ -46,18 +49,8 @@ const SquadRunScreen = lazy(async () => {
   return { default: module.SquadRunScreen };
 });
 
-// TEMP(P01-T01): removed in P02-T03 when stage select and formation screens exist
-const SQUAD_BRIDGE_ORDER: readonly CharacterId[] = ['player-default', 'hanayo-hiyori', 'tokino-mary', 'goth-student', 'cogane-rang'];
-
-// TEMP(P01-T01): removed in P02-T03 when stage select and formation screens exist
-function bridgeSquadSetup(characterId: CharacterId): SquadRunSetup {
-  const [first, second, third] = [characterId, ...SQUAD_BRIDGE_ORDER.filter((id) => id !== characterId)];
-  const hero = (id: CharacterId) => ({ characterId: id, level: 1 });
-  return { heroes: [hero(first), hero(second), hero(third)], stageNumber: 10 };
-}
-
 type AppScreen = 'menu' | 'mode-select' | 'character-select' | 'stage-select' | 'run' | 'result' | 'rankings' | 'personal-history' | 'achievements' | 'shop'
-  | 'squad-run' | 'squad-result';
+  | 'squad-stage' | 'squad-formation' | 'squad-run' | 'squad-result';
 type FinishedRun = {
   runId: number;
   result: RunnerResult;
@@ -110,10 +103,12 @@ function App(): React.JSX.Element {
   const [selectedCharacterId, setSelectedCharacterId] = useState<CharacterId>('player-default');
   const [selectedMode, setSelectedMode] = useState<RunnerMode>('endless');
   const [selectedStageId, setSelectedStageId] = useState<StoryStageId>('dawn-city');
-  const [squadSelected, setSquadSelected] = useState(false);
+  const [squadProgress, setSquadProgress] = useState(() => browserSquadProgressStore.load());
+  const [squadStage, setSquadStage] = useState(1);
+  const [squadSetup, setSquadSetup] = useState<SquadRunSetup | null>(null);
   const [squadRunId, setSquadRunId] = useState(0);
   const squadFinishedRunId = useRef<number | null>(null);
-  const [squadFinished, setSquadFinished] = useState<{ result: SquadResult; decision: SquadRecordDecision } | null>(null);
+  const [squadFinished, setSquadFinished] = useState<{ result: SquadResult; settlement: SquadSettlement } | null>(null);
   const [profile, setProfile] = useState(() => browserPlayerProfileStore.load());
   const [finishedRun, setFinishedRun] = useState<FinishedRun | null>(null);
   const [runId, setRunId] = useState(0);
@@ -448,11 +443,13 @@ function App(): React.JSX.Element {
     setScreen('run');
   }
 
-  function startSquadRun(characterId: CharacterId): void {
+  function startSquadRun(formation: SquadHeroFormation, stageNumber: number): void {
     // Start from this explicit button action while browser user activation is available.
     browserRunnerAudio.unlock();
     browserRunnerMusic.unlock();
-    setSelectedCharacterId(characterId);
+    const { heroes } = browserSquadProgressStore.load();
+    const hero = (characterId: CharacterId) => ({ characterId, level: heroes[characterId].level });
+    setSquadSetup({ heroes: [hero(formation[0]), hero(formation[1]), hero(formation[2])], stageNumber });
     setSquadFinished(null);
     setSquadRunId((id) => id + 1);
     setScreen('squad-run');
@@ -502,15 +499,9 @@ function App(): React.JSX.Element {
   if (screen === 'character-select') {
     return (
       <CharacterSelect selectedCharacterId={selectedCharacterId}
-        variant={squadSelected ? 'squad' : 'runner'}
-        // Clone March offers all five characters; runner story unlocks do not apply (D06).
-        profile={squadSelected ? undefined : profile}
-        onShop={squadSelected ? undefined : () => openShop('character-select')}
+        profile={profile}
+        onShop={() => openShop('character-select')}
         onConfirm={(characterId) => {
-          if (squadSelected) {
-            startSquadRun(characterId);
-            return;
-          }
           setSelectedCharacterId(characterId);
           if (selectedMode === 'story') setScreen('stage-select');
           else startRun(characterId);
@@ -522,11 +513,13 @@ function App(): React.JSX.Element {
   if (screen === 'mode-select') {
     return <ModeSelect onSelect={(mode: ModeSelectChoice) => {
       if (mode === 'squad') {
-        setSquadSelected(true);
-      } else {
-        setSquadSelected(false);
-        setSelectedMode(mode);
+        const progress = browserSquadProgressStore.load();
+        setSquadProgress(progress);
+        setSquadStage(progress.unlockedStage);
+        setScreen('squad-stage');
+        return;
       }
+      setSelectedMode(mode);
       setScreen('character-select');
     }} onBack={() => setScreen('menu')} />;
   }
@@ -610,11 +603,30 @@ function App(): React.JSX.Element {
     );
   }
 
-  if (screen === 'squad-run') {
+  if (screen === 'squad-stage') {
+    return <SquadStageSelect progress={squadProgress} selectedStage={squadStage} onSelect={setSquadStage}
+      onNext={() => setScreen('squad-formation')} onBack={() => setScreen('mode-select')} />;
+  }
+
+  if (screen === 'squad-formation') {
+    return <SquadFormation progress={squadProgress} stageNumber={squadStage}
+      onLevelUp={(characterId) => {
+        const levelUp = browserSquadProgressStore.levelUp(characterId);
+        setSquadProgress(levelUp.progress);
+        return levelUp;
+      }}
+      onStart={(formation) => {
+        setSquadProgress(browserSquadProgressStore.saveFormation(formation));
+        startSquadRun(formation, squadStage);
+      }}
+      onBack={() => setScreen('squad-stage')} />;
+  }
+
+  if (screen === 'squad-run' && squadSetup) {
     const currentSquadRunId = squadRunId;
     return (
       <Suspense fallback={<main className="run-screen run-screen--loading" role="status">게임을 준비하고 있어요…</main>}>
-        <SquadRunScreen key={`squad:${currentSquadRunId}:${selectedCharacterId}`} setup={bridgeSquadSetup(selectedCharacterId)}
+        <SquadRunScreen key={`squad:${currentSquadRunId}`} setup={squadSetup}
           audioPreferences={audioPreferences} onAudioPreferencesChange={setAudioPreferences}
           onUnlockAudio={() => browserRunnerAudio.unlock()}
           onExit={() => setScreen('menu')}
@@ -622,8 +634,9 @@ function App(): React.JSX.Element {
             if (squadFinishedRunId.current === currentSquadRunId) return;
             squadFinishedRunId.current = currentSquadRunId;
             browserRunnerAudio.playEffect(result.outcome === 'victory' ? 'victory' : 'game-over');
-            const decision = browserSquadRecordStore.record(result);
-            setSquadFinished({ result, decision });
+            const settlement = browserSquadProgressStore.settle(result);
+            setSquadProgress(settlement.progress);
+            setSquadFinished({ result, settlement });
             setScreen('squad-result');
           }} />
       </Suspense>
@@ -631,10 +644,20 @@ function App(): React.JSX.Element {
   }
 
   if (screen === 'squad-result' && squadFinished) {
-    return <SquadResultScreen result={squadFinished.result} decision={squadFinished.decision}
-      onRetry={() => startSquadRun(squadFinished.result.heroes[0])}
-      onChooseCharacter={() => setScreen('character-select')}
-      onModeSelect={() => setScreen('mode-select')} />;
+    const { result, settlement } = squadFinished;
+    const stageNumber = result.stageNumber;
+    const formation: SquadHeroFormation = [result.heroes[0], result.heroes[1], result.heroes[2]];
+    return <SquadResultScreen result={result} settlement={settlement}
+      onNextStage={result.outcome === 'victory' && stageNumber < SQUAD_STAGE_COUNT ? () => {
+        setSquadStage(stageNumber + 1);
+        startSquadRun(formation, stageNumber + 1);
+      } : null}
+      onRetry={() => startSquadRun(formation, stageNumber)}
+      onChangeFormation={() => {
+        setSquadStage(stageNumber);
+        setScreen('squad-formation');
+      }}
+      onStageSelect={() => setScreen('squad-stage')} />;
   }
 
   if (screen === 'result' && finishedRun) {

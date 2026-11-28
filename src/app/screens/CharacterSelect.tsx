@@ -4,7 +4,6 @@ import { CharacterAbilityIcon } from '../components/CharacterAbilityIcon';
 import { CharacterPreview } from '../components/CharacterPreview';
 import { CHARACTERS } from '../../game/characters/characterCatalog';
 import { getCharacterPassive } from '../../game/characters/characterAbilities';
-import { getSquadPassive } from '../../game/squad/squadPassives';
 import type { CharacterId } from '../../game/characters/characterTypes';
 import type { PlayerProfile } from '../../services/PlayerProfile';
 import { getCharacterSelectFaceUrl, upcomingCharacterSilhouettes } from './characterSelectArt';
@@ -39,22 +38,19 @@ export type CharacterSelectProps = {
   onConfirm(characterId: CharacterId): void;
   onBack(): void;
   onShop?(): void;
-  /** 'squad' shows Clone March passives and wording; the runner flow stays the default. */
-  variant?: 'runner' | 'squad';
 };
 
-export function CharacterSelect({ selectedCharacterId, profile, onConfirm, onBack, onShop, variant = 'runner' }: CharacterSelectProps): React.JSX.Element {
+export function CharacterSelect({ selectedCharacterId, profile, onConfirm, onBack, onShop }: CharacterSelectProps): React.JSX.Element {
   const [candidateId, setCandidateId] = useState(selectedCharacterId);
   const selectable = SELECTOR_CHARACTERS.filter((character) => character.available &&
     (!profile || profile.unlockedCharacterIds.includes(character.id)));
   const selected = selectable.find(({ id }) => id === candidateId) ?? selectable[0];
-  const squad = variant === 'squad';
-  const passive = selected ? (squad ? getSquadPassive(selected.id) : getCharacterPassive(selected.id)) : null;
+  const passive = selected ? getCharacterPassive(selected.id) : null;
 
   return (
     <main className="selection-screen selector-shell--grid">
       <section className="selection-panel selector-grid-panel" aria-labelledby="character-select-title">
-        <h1 id="character-select-title">{squad ? '누구의 분신 부대로 출발할까요?' : '누구와 달려볼까요?'}</h1>
+        <h1 id="character-select-title">누구와 달려볼까요?</h1>
         <div className="selector-grid-layout">
           <div className="selector-grid-list">
             <div className="selector-grid-roster" role="group" aria-label="플레이할 캐릭터"
@@ -116,7 +112,7 @@ export function CharacterSelect({ selectedCharacterId, profile, onConfirm, onBac
             </div>}
             <button className="selector-grid-start" type="button" disabled={!selected}
               onClick={() => { if (selected) onConfirm(selected.id); }}>
-              {squad ? '출발하기' : '달리기 시작'} <span aria-hidden="true">▶</span>
+              달리기 시작 <span aria-hidden="true">▶</span>
             </button>
           </section>
         </div>

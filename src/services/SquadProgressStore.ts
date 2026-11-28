@@ -10,7 +10,7 @@ export const DEFAULT_SQUAD_FORMATION: readonly [CharacterId, CharacterId, Charac
 
 const SETTLED_RUN_KEY_LIMIT = 50;
 
-export type SquadFormation = readonly [CharacterId, CharacterId, CharacterId];
+export type SquadHeroFormation = readonly [CharacterId, CharacterId, CharacterId];
 export type SquadHeroProgress = Readonly<{ level: number; shards: number }>;
 export type SquadStageBest = Readonly<{ remainingUnits: number; clearTimeMs: number; finishedAtIso: string }>;
 export type SquadProgress = Readonly<{
@@ -20,7 +20,7 @@ export type SquadProgress = Readonly<{
   unlockedStage: number; // highest playable stage, 1..10
   clearedStages: readonly number[]; // ascending, no duplicates
   stageBest: Readonly<Record<string, SquadStageBest>>; // key = String(stageNumber)
-  lastFormation: SquadFormation;
+  lastFormation: SquadHeroFormation;
   settledRunKeys: readonly string[]; // most recent runs, so one finish is never paid twice
 }>;
 export type SquadSettlement = Readonly<{
@@ -51,7 +51,7 @@ function isCount(value: unknown, min = 0): value is number {
   return Number.isSafeInteger(value) && (value as number) >= min;
 }
 
-function isFormation(value: unknown): value is SquadFormation {
+function isFormation(value: unknown): value is SquadHeroFormation {
   return Array.isArray(value) && value.length === 3 && value.every(isActiveCharacter) && new Set(value).size === 3;
 }
 
@@ -106,7 +106,7 @@ function parseProgress(raw: string): SquadProgress {
   }
 
   if (!isFormation(data.lastFormation)) fail('lastFormation');
-  const formation = data.lastFormation as SquadFormation;
+  const formation = data.lastFormation as SquadHeroFormation;
   const runKeys = data.settledRunKeys;
   if (!Array.isArray(runKeys) || !runKeys.every((key) => typeof key === 'string')) fail('settledRunKeys');
 
@@ -165,7 +165,7 @@ export class SquadProgressStore {
     return this.progress;
   }
 
-  saveFormation(formation: SquadFormation): SquadProgress {
+  saveFormation(formation: SquadHeroFormation): SquadProgress {
     if (!isFormation(formation)) throw new TypeError('A squad formation needs three different active heroes');
     return this.save({ ...this.load(), lastFormation: [formation[0], formation[1], formation[2]] });
   }

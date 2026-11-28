@@ -1,0 +1,161 @@
+.squad-formation-panel {
+  align-content: start;
+}
+
+.squad-formation-slots {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.squad-formation-slots li {
+  display: grid;
+  width: 88px;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px;
+  border: 2px dashed #ddd1eb;
+  border-radius: 16px;
+  color: #9a96ad;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.squad-formation-slots li.is-filled {
+  border-style: solid;
+  border-color: #ff9fbc;
+  color: #34334b;
+}
+
+.squad-formation-slots img {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.squad-hero-list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.squad-hero-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 8px;
+  padding: 10px;
+  border: 2px solid #e8dcf4;
+  border-radius: 18px;
+  background: #fff;
+}
+
+.squad-hero-card.is-selected {
+  border-color: var(--hero-accent, #ff9fbc);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hero-accent, #ff9fbc) 30%, transparent);
+}
+
+.squad-hero-card__pick {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--hero-accent, #ff9fbc) 14%, #fff);
+  color: #252842;
+}
+
+.squad-hero-card__pick img {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.squad-hero-card__level {
+  color: #9274bf;
+  font-weight: 900;
+}
+
+.squad-hero-card__slot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 50%;
+  background: #ff9fbc;
+  color: #fff;
+  font-weight: 900;
+}
+
+.squad-hero-card__info {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.squad-hero-card__info div {
+  display: grid;
+  gap: 2px;
+}
+
+.squad-hero-card__info dt {
+  color: #9a96ad;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.squad-hero-card__info dd {
+  margin: 0;
+  color: #4b4a62;
+}
+
+.squad-hero-card__level-up {
+  min-height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(105deg, #ffdc8d, #ff9fbc);
+  color: #37294c;
+  font-weight: 800;
+}
+
+.squad-hero-card__level-up:disabled {
+  opacity: 0.45;
+}
+
+.squad-formation-message {
+  min-height: 1.4em;
+  margin: 0;
+  color: #9274bf;
+  font-weight: 800;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .squad-hero-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .squad-hero-card {
+    grid-template-columns: 96px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+
+  .squad-hero-card__pick {
+    grid-row: span 2;
+  }
+
+  .squad-hero-card__pick img {
+    width: 56px;
+    height: 56px;
+  }
+}
