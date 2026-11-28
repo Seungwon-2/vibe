@@ -81,6 +81,20 @@ vi.mock('./game/runner/RunnerGame', async () => {
   };
 });
 
+vi.mock('./app/screens/SquadRunScreen', () => ({
+  SquadRunScreen: ({ setup, onFinish }: {
+    setup: { heroes: readonly { characterId: string }[]; stageNumber: number }; onFinish(result: unknown): void;
+  }) => (
+    <div data-testid="squad-run-mock" data-heroes={setup.heroes.map(({ characterId }) => characterId).join(',')} data-stage={setup.stageNumber}>
+      <button type="button" onClick={() => onFinish({
+        heroes: setup.heroes.map(({ characterId }) => characterId), stageNumber: setup.stageNumber,
+        outcome: 'victory', remainingUnits: 30, elapsedMs: 179_800, sectionReached: 3,
+        bossesDefeated: 3, enemiesDefeated: 250, finishedAtIso: '2026-11-27T00:00:00.000Z',
+      })}>finish squad mock</button>
+    </div>
+  ),
+}));
+
 import App from './App';
 
 function openEndlessCharacterSelect(): void {
@@ -335,5 +349,50 @@ describe('App flow', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByText(/최고 기록 조회 안내:/)).toBeInTheDocument();
     expect(runGatewayMock.submitRun).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Clone March flow', () => {
+  const SQUAD_PROGRESS_KEY = 'running-action:squad-progress:v1';
+  beforeEach(() => localStorage.removeItem(SQUAD_PROGRESS_KEY));
+  afterEach(() => localStorage.removeItem(SQUAD_PROGRESS_KEY));
+
+  it('runs Clone March from stage select through formation to rewards, the next stage and back to the runner flow', async () => {
+    render(<App />);
+    fireEvent.click(document.querySelector('.home-start')!);
+    fireEvent.click(document.querySelector('.mode-option--squad')!);
+    expect(screen.getByRole('heading', { name: '어느 스테이지로 출발할까요?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /편성하기/ }));
+    expect(screen.getByRole('heading', { name: '출전할 영웅 3명을 골라 주세요' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /출발하기/ }));
+    const squadRun = await screen.findByTestId('squad-run-mock');
+    expect(squadRun).toHaveAttribute('data-heroes', 'player-default,hanayo-hiyori,tokino-mary');
+    expect(squadRun).toHaveAttribute('data-stage', '1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'finish squad mock' }));
+    expect(screen.getByRole('heading', { name: '스테이지 1 돌파!' })).toBeInTheDocument();
+    expect(screen.getByText('별빛 코인 +100')).toBeInTheDocument();
+    expect(screen.getByText('스테이지 2 해금!')).toBeInTheDocument();
+    expect(audioMock.playEffect).toHaveBeenCalledWith('victory');
+    const saved = localStorage.getItem(SQUAD_PROGRESS_KEY);
+    expect(saved).toContain('"coins":100');
+    expect(saved).toContain('"unlockedStage":2');
+
+    fireEvent.click(screen.getByRole('button', { name: /다음 스테이지/ }));
+    expect(await screen.findByTestId('squad-run-mock')).toHaveAttribute('data-stage', '2');
+    fireEvent.click(screen.getByRole('button', { name: 'finish squad mock' }));
+    fireEvent.click(screen.getByRole('button', { name: '스테이지 선택' }));
+    fireEvent.click(screen.getByRole('button', { name: /모드 선택으로/ }));
+    fireEvent.click(document.querySelector('.mode-option--endless')!);
+    expect(screen.getByRole('heading', { name: '누구와 달려볼까요?' })).toBeInTheDocument();
+  });
+
+  it('opens the bonus game from the title screen and returns home from its stage select', () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: '남궁 - 보너스 게임' }));
+    expect(screen.getByRole('heading', { name: '어느 스테이지로 출발할까요?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '← 홈으로' }));
+    expect(screen.getByRole('button', { name: '남궁 - 보너스 게임' })).toBeInTheDocument();
+    expect(document.querySelector('.home-start')).toBeInTheDocument();
   });
 });

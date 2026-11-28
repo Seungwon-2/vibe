@@ -2597,6 +2597,8 @@ body:has(.selector-shell--runner),
 .progression-primary { border: 0; background: linear-gradient(105deg, #ffdc8d, #ff9fbc); color: #37294c; }
 .progression-primary:disabled { opacity: .5; }
 .mode-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+/* Three cards side by side; the narrower-screen single-column rules below still win. */
+.mode-options--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .mode-option, .stage-option {
   display: grid;
   min-width: 0;
@@ -2691,7 +2693,6 @@ body:has(.selector-shell--runner),
   .progression-screen--stages .stage-select-footer { grid-template-columns: 1fr 1fr; }
   .progression-screen--stages .stage-select-footer .progression-primary { grid-column: 1 / -1; justify-self: stretch; }
   .mode-option { grid-template-columns: auto 1fr; align-items: center; gap: 8px 14px; padding: 16px; }
-  .mode-option span:last-child { grid-column: 2; }
   .stage-select-footer { align-items: stretch; flex-direction: column-reverse; }
   .achievement-list { grid-template-columns: minmax(0, 1fr); }
   .shop-items { grid-template-columns: minmax(0, 1fr); }
@@ -2747,6 +2748,7 @@ body:has(.selector-shell--runner),
 .mode-option__art::after { width: 110px; height: 110px; right: 34px; bottom: -82px; background: rgb(255 255 255 / 54%); }
 .mode-option--endless .mode-option__art { background: linear-gradient(120deg, #d7eaff, #e6e5ff 56%, #ffe8d6); }
 .mode-option--story .mode-option__art { background: linear-gradient(120deg, #e4f3e8, #e2e9ff 56%, #f5e5ff); }
+.mode-option--squad .mode-option__art { background: linear-gradient(120deg, #ffe4ec, #e8e4ff 56%, #dff3ff); }
 .mode-option__icon {
   z-index: 1;
   display: grid;
@@ -3253,4 +3255,40 @@ input:focus-visible {
   *::after {
     scroll-behavior: auto !important;
   }
+}
+
+/* Home: "달리기 시작" takes one cell and the Clone March bonus game sits right below it (namgung). */
+.main-menu-actions .home-start { grid-row: 1; }
+.main-menu-actions .main-menu-bonus {
+  grid-column: 1;
+  grid-row: 2;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 6px 8px;
+  border: 1px solid rgb(205 196 255 / 80%);
+  border-radius: 14px;
+  background: linear-gradient(115deg, #6f7dff, #c084fc);
+  box-shadow: 0 10px 28px rgb(15 9 46 / 32%);
+  color: #fff;
+  font-size: clamp(0.78rem, 1vw, 0.92rem);
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.main-menu-actions .main-menu-bonus:hover { border-color: #ffe1a7; filter: brightness(1.08); }
+@media (max-width: 600px) {
+  .main-menu-actions .main-menu-bonus { grid-column: 1 / -1; grid-row: auto; min-height: 42px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .main-menu-actions { grid-template-rows: 38px 34px repeat(2, 32px); }
+  .main-menu-card .main-menu-actions > .main-menu-bonus { grid-column: 1 / -1; grid-row: 2; min-height: 34px; padding-block: 4px; font-size: .74rem; }
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  /* Rows here are capped at 58px; the 72px button minimum made the two rows overlap. */
+  .main-menu-card .main-menu-actions > button { min-height: 0; }
 }

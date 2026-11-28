@@ -1,0 +1,202 @@
+.squad-screen {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, #3a3f74, #141a33 70%);
+}
+
+.squad-stage {
+  position: relative;
+  height: min(100dvh, calc(100vw * 16 / 9));
+  aspect-ratio: 9 / 16;
+  container-type: inline-size;
+  overflow: hidden;
+  border-radius: clamp(0px, 2cqw, 18px);
+  box-shadow: 0 20px 60px rgb(0 0 0 / 35%);
+}
+
+.squad-game,
+.squad-game__canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.squad-game__canvas canvas {
+  display: block;
+  touch-action: none;
+}
+
+.squad-hud {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  gap: 2cqw;
+  padding: 3cqw;
+  color: #fff;
+  pointer-events: none;
+  text-shadow: 0 2px 6px rgb(20 26 51 / 70%);
+}
+
+.squad-hud__top {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 2cqw;
+  font-size: 3.6cqw;
+  font-weight: 800;
+}
+
+.squad-hud__section {
+  justify-self: center;
+}
+
+.squad-hud__pause {
+  width: 10cqw;
+  height: 10cqw;
+  min-width: 40px;
+  min-height: 40px;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 28%);
+  color: #fff;
+  font-size: 4cqw;
+  font-weight: 900;
+  pointer-events: auto;
+}
+
+.squad-hud__units {
+  justify-self: center;
+  font-size: 4.4cqw;
+  font-weight: 800;
+}
+
+.squad-hud__units strong {
+  font-size: 9cqw;
+}
+
+.squad-hud__upgrades {
+  display: flex;
+  justify-content: center;
+  gap: 2cqw;
+  margin: 0;
+  padding: 0;
+  font-size: 3.4cqw;
+  font-weight: 700;
+  list-style: none;
+}
+
+.squad-hud__upgrades li {
+  padding: 0.6cqw 2cqw;
+  border-radius: 999px;
+  background: rgb(27 35 64 / 45%);
+}
+
+.squad-hud__boss {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 2cqw;
+  font-size: 3.4cqw;
+  font-weight: 800;
+}
+
+.squad-hud__boss-bar {
+  position: relative;
+  height: 2cqw;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 30%);
+}
+
+.squad-hud__boss-bar span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: #ff4d5e;
+  transition: width 120ms linear;
+}
+
+.squad-skills {
+  position: absolute;
+  right: 3cqw;
+  bottom: 3cqw;
+  left: 3cqw;
+  display: grid;
+  grid-template-columns: repeat(3, 21cqw); /* small enough to keep the squad's rear rows in view */
+  justify-content: center;
+  gap: 3cqw;
+  pointer-events: auto;
+}
+
+.squad-skill {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  padding: 0;
+  border: 2px solid rgb(255 255 255 / 70%);
+  border-radius: 22%;
+  background: conic-gradient(rgb(255 216 77 / 85%) calc(var(--skill-ready) * 360deg), rgb(27 35 64 / 70%) 0);
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.squad-skill.is-ready {
+  border-color: #ffd84d;
+  box-shadow: 0 0 0 3px rgb(255 216 77 / 60%);
+}
+
+.squad-skill:disabled {
+  cursor: default;
+}
+
+.squad-skill img {
+  position: absolute;
+  inset: 8%;
+  width: 84%;
+  height: 84%;
+  border-radius: 18%;
+  object-fit: cover;
+}
+
+.squad-skill:disabled img {
+  filter: grayscale(0.6) brightness(0.8);
+}
+
+.squad-skill__name {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 0.8cqw 0;
+  background: rgb(20 26 51 / 72%);
+  font-size: 2.6cqw;
+  font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.squad-skill__cooldown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 6cqw;
+  font-weight: 900;
+  text-shadow: 0 2px 6px rgb(20 26 51 / 80%);
+}
+
+.squad-skill kbd {
+  position: absolute;
+  top: 4%;
+  right: 6%;
+  padding: 0 1cqw;
+  border-radius: 1cqw;
+  background: rgb(20 26 51 / 70%);
+  font-family: inherit;
+  font-size: 2.4cqw;
+  font-weight: 800;
+}
