@@ -167,6 +167,22 @@ describe('SquadRunScreen', () => {
     expect(gamePaused()).toBe('true');
   });
 
+  it('lifts the rotate block when the pointer stops being coarse without a resize', () => {
+    const listeners = new Map<string, () => void>();
+    let coarse = true;
+    window.matchMedia = vi.fn((query: string) => ({
+      get matches() { return query.includes('coarse') ? coarse : query.includes('landscape'); },
+      media: query, onchange: null,
+      addEventListener: vi.fn((_type: string, listener: () => void) => { listeners.set(query, listener); }),
+      removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+    renderScreen();
+    expect(screen.getByRole('dialog', { name: '화면을 세로로 돌려 주세요' })).toBeInTheDocument();
+    coarse = false;
+    act(() => listeners.get('(pointer: coarse)')!());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('keeps playing in a landscape desktop window', () => {
     mockMedia({ coarse: false, landscape: true });
     renderScreen();

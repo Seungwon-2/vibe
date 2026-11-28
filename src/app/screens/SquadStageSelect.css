@@ -1,3 +1,16 @@
+/* global.css loads after this file, so the selector needs two classes to beat .progression-panel. */
+.progression-panel.squad-stage-panel {
+  align-content: safe center; /* on a short phone the grid scrolls instead of clipping the heading */
+}
+
+/* On a phone the stage grid scrolls; moving on should never need a scroll to the end. */
+.squad-stage-panel .stage-select-footer {
+  position: sticky;
+  bottom: calc(-1 * clamp(14px, 2vw, 32px));
+  padding: 10px 0 clamp(14px, 2vw, 32px);
+  background: rgb(255 255 255 / 96%);
+}
+
 .squad-coins {
   justify-self: start;
   margin: 0;

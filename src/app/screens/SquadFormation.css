@@ -1,5 +1,12 @@
-.squad-formation-panel {
-  align-content: start;
+/* global.css loads after this file, so the selector needs two classes to beat .progression-panel. */
+.progression-panel.squad-formation-panel {
+  align-content: safe center; /* centred when it fits; never pushes the heading above the scroll area */
+  gap: clamp(8px, 1.6vh, 18px);
+}
+
+.progression-panel.squad-formation-panel h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 3.6vh, 2.2rem);
 }
 
 .squad-formation-slots {
@@ -13,10 +20,10 @@
 
 .squad-formation-slots li {
   display: grid;
-  width: 88px;
+  width: 80px;
   justify-items: center;
-  gap: 4px;
-  padding: 8px;
+  gap: 2px;
+  padding: 6px;
   border: 2px dashed #ddd1eb;
   border-radius: 16px;
   color: #9a96ad;
@@ -31,8 +38,8 @@
 }
 
 .squad-formation-slots img {
-  width: 56px;
-  height: 56px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   object-fit: cover;
 }
@@ -71,8 +78,8 @@
 }
 
 .squad-hero-card__pick img {
-  width: 72px;
-  height: 72px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
   object-fit: cover;
 }
@@ -130,6 +137,14 @@
 
 .squad-hero-card__level-up:disabled {
   opacity: 0.45;
+}
+
+/* On a phone the hero list scrolls; departing should never need a scroll to the end. */
+.squad-formation-panel .stage-select-footer {
+  position: sticky;
+  bottom: calc(-1 * clamp(14px, 2vw, 32px));
+  padding: 10px 0 clamp(14px, 2vw, 32px);
+  background: rgb(255 255 255 / 96%);
 }
 
 .squad-formation-message {

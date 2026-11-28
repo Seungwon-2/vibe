@@ -18,7 +18,7 @@
 | Phase | Status | Summary | Blueprint |
 | :--- | :--- | :--- | :--- |
 | P01 | `done ✅` | 화면과 무관하게 vitest로 검증하는 규칙 레이어: 영웅 3명 상태·사격·패시브 합성, 스킬, 스테이지 10개와 밸런스, 진행 저장소·보상·레벨업 | [P01](../phases/2026-11-28-clone-march-hero-squad/P01-hero-squad-rules/phase.md) |
-| P02 | `in_progress` | Phaser·React 레이어: 영웅·스킬 효과·피해 숫자 렌더링, 스킬 카드 HUD, 스테이지 선택·영웅 편성·결과 화면과 App 흐름, 최종 검증 | [P02](../phases/2026-11-28-clone-march-hero-squad/P02-hero-squad-client/phase.md) |
+| P02 | `done ✅` | Phaser·React 레이어: 영웅·스킬 효과·피해 숫자 렌더링, 스킬 카드 HUD, 스테이지 선택·영웅 편성·결과 화면과 App 흐름, 최종 검증 | [P02](../phases/2026-11-28-clone-march-hero-squad/P02-hero-squad-client/phase.md) |
 
 ## Phase 분리 근거
 - P01은 순수 TypeScript 규칙과 저장소로, 화면 없이 vitest와 밸런스 봇으로 완결 검증된다.

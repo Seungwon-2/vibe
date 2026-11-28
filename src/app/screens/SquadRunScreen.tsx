@@ -57,13 +57,15 @@ export function SquadRunScreen({ setup, onFinish, onExit, audioPreferences, onAu
   const canCast = (slot: number): boolean => !paused && hud.phase === 'running' && (hud.skills[slot]?.readyInMs ?? 1) <= 0;
 
   useEffect(() => {
-    const media = typeof window.matchMedia === 'function' ? window.matchMedia('(orientation: landscape)') : null;
+    // Pointer type can change without a resize (a 2-in-1 leaving tablet mode), so it is watched too.
+    const media = typeof window.matchMedia === 'function'
+      ? ['(orientation: landscape)', '(pointer: coarse)'].map((query) => window.matchMedia(query)) : [];
     const update = (): void => setRotateBlocked(isTouchLandscape());
-    media?.addEventListener?.('change', update);
+    media.forEach((query) => query.addEventListener?.('change', update));
     window.addEventListener('resize', update);
     window.addEventListener('orientationchange', update);
     return () => {
-      media?.removeEventListener?.('change', update);
+      media.forEach((query) => query.removeEventListener?.('change', update));
       window.removeEventListener('resize', update);
       window.removeEventListener('orientationchange', update);
       inputBridge.clear();

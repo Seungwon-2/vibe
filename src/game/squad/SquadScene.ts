@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CHARACTERS } from '../characters/characterCatalog';
+import { CHARACTERS, getCharacter } from '../characters/characterCatalog';
 import type { CharacterId } from '../characters/characterTypes';
 import { getBiomeById } from '../visuals/runnerBiomes';
 import {
@@ -25,9 +25,9 @@ export type SquadSceneCallbacks = {
 };
 
 const UNIT_HEIGHT_M = 1.2;
-const HERO_SCALE = 1.3;
-const HERO_LABEL_HEIGHT_M = 1.9;
-const UNIT_COUNT_HEIGHT_M = 2.5; // above the centre hero's name tag
+const HERO_SCALE = 1.6; // 1.3 in the plan; the front row stands farther from the camera, so perspective ate most of 1.3
+const HERO_LABEL_HEIGHT_M = 2.2;
+const UNIT_COUNT_HEIGHT_M = 2.8; // above the centre hero's name tag
 const SOLDIER_POOL = SQUAD_CONFIG.drawnUnitCap - HERO_OFFSETS.length;
 const SKILL_FLASH_MS: Readonly<Partial<Record<SquadSkillKind, number>>> = { area: 400, pierce: 300, shockwave: 400 };
 const DAMAGE_MERGE_MS = 250; // hits on one target within this window float as one number
@@ -86,9 +86,11 @@ export class SquadScene extends Phaser.Scene {
   private scenery!: Phaser.GameObjects.Graphics;
   private projectileArt!: Phaser.GameObjects.Graphics;
   private effectArt!: Phaser.GameObjects.Graphics;
+  private noteArt!: Phaser.GameObjects.Graphics;
   private puffArt!: Phaser.GameObjects.Graphics;
   private heroSprites: Phaser.GameObjects.Sprite[] = [];
   private heroLabels: Phaser.GameObjects.Text[] = [];
+  private heroRingArt!: Phaser.GameObjects.Graphics;
   private unitSprites: Phaser.GameObjects.Sprite[] = [];
   private damageTexts: { text: Phaser.GameObjects.Text; x: number; z: number; heightM: number; ageMs: number }[] = [];
   private readonly pendingDamage = new Map<string, { amount: number; x: number; z: number; heightM: number; skill: boolean; ageMs: number }>();
@@ -142,8 +144,10 @@ export class SquadScene extends Phaser.Scene {
     }
 
     this.scenery = this.add.graphics().setDepth(0);
+    this.heroRingArt = this.add.graphics().setDepth(1); // on the road, under every sprite
     this.projectileArt = this.add.graphics().setDepth(9500);
     this.effectArt = this.add.graphics().setDepth(9550);
+    this.noteArt = this.add.graphics().setDepth(9900); // above the squad sprites (~9880)
     this.puffArt = this.add.graphics().setDepth(9600);
     const firstShadow = getSquadShadowTexture(this.state.enemyRoster[0]).textureKey;
     this.state.heroes.forEach(({ characterId }) => {
@@ -253,7 +257,7 @@ export class SquadScene extends Phaser.Scene {
           pending.skill ||= event.source === 'skill';
         } else {
           this.pendingDamage.set(event.targetId, {
-            amount: event.amount, x: event.x, z: event.z, heightM: event.kind === 'boss' ? 4.4 : 1.6,
+            amount: event.amount, x: event.x, z: event.z, heightM: event.kind === 'boss' ? 5.4 : 1.6, // boss numbers start above its HP label (4.6m)
             skill: event.source === 'skill', ageMs: 0,
           });
         }
@@ -522,10 +526,14 @@ export class SquadScene extends Phaser.Scene {
 
   private drawSquad(): void {
     const running = this.state.phase === 'running' || this.state.phase === 'paused';
+    const rings = this.heroRingArt.clear();
     this.state.heroes.forEach(({ characterId }, slot) => {
       const sprite = this.heroSprites[slot];
       const label = this.heroLabels[slot];
       const { dx, dz } = HERO_OFFSETS[slot];
+      // A ring in the hero's colour marks the front row on the road.
+      rings.fillStyle(Phaser.Display.Color.HexStringToColor(getCharacter(characterId).accentColor).color, 0.45);
+      this.groundEllipse(rings, this.state.x + dx, this.state.z + dz, 0.45, 0.3, 0.02, true);
       const point = this.project(this.state.x + dx, 0, this.state.z + dz);
       const tag = this.project(this.state.x + dx, HERO_LABEL_HEIGHT_M, this.state.z + dz);
       if (!point || !tag) {
@@ -625,16 +633,17 @@ export class SquadScene extends Phaser.Scene {
       this.groundEllipse(graphics, this.state.x, this.state.z + 0.2, radius, radius * 0.8 + 0.8, 0.05, true);
       this.groundEllipse(graphics, this.state.x, this.state.z + 0.2, radius, radius * 0.8 + 0.8, 0.05, false);
     }
+    const notes = this.noteArt.clear();
     if (this.state.buffs.rapidMs > 0) {
-      // Mary's encore: six notes circling above the squad.
-      graphics.fillStyle(0x4f7f88, 1).lineStyle(2, 0xffffff, 1);
+      // Mary's encore: six notes circling over the squad's heads, on a layer above the sprites.
+      notes.fillStyle(0x4f7f88, 1).lineStyle(2, 0xffffff, 1);
       for (let note = 0; note < 6; note += 1) {
         const angle = time / 400 + (note * Math.PI * 2) / 6;
-        const point = this.project(this.state.x + 1.2 * Math.cos(angle), 1.5 + 0.2 * Math.sin(angle * 2), this.state.z + 0.6 * Math.sin(angle));
+        const point = this.project(this.state.x + 1.4 * Math.cos(angle), 2.4 + 0.2 * Math.sin(angle * 2), this.state.z + 0.8 * Math.sin(angle));
         if (!point) continue;
         const size = Math.max(3, 0.12 * point.scale);
-        graphics.fillCircle(point.x, point.y, size);
-        graphics.lineBetween(point.x + size, point.y, point.x + size, point.y - size * 2.2);
+        notes.fillCircle(point.x, point.y, size);
+        notes.lineBetween(point.x + size, point.y, point.x + size, point.y - size * 2.2);
       }
     }
   }
