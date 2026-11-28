@@ -2,7 +2,9 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS } from '../characters/characterCatalog';
-import { SQUAD_BIOME_STYLES, SQUAD_PROJECTILE_STYLES, getSquadBackFrames, getSquadShadowTexture } from './squadAssets';
+import {
+  SQUAD_BIOME_STYLES, SQUAD_HERO_SHORT_NAMES, SQUAD_PROJECTILE_STYLES, getSquadBackFrames, getSquadShadowTexture,
+} from './squadAssets';
 
 const publicFile = (url: string) => path.join(process.cwd(), 'public', url);
 
@@ -32,5 +34,9 @@ describe('squad assets', () => {
   it('defines a projectile style for every character and a road style for every stage theme', () => {
     for (const { id } of CHARACTERS) expect(SQUAD_PROJECTILE_STYLES[id]).toBeDefined();
     expect(Object.keys(SQUAD_BIOME_STYLES)).toEqual(['dawn-city', 'moonlit-forest', 'cloud-skyway']);
+  });
+
+  it('gives every hero a short name tag', () => {
+    for (const { id } of CHARACTERS) expect(SQUAD_HERO_SHORT_NAMES[id]).toMatch(/\S/);
   });
 });

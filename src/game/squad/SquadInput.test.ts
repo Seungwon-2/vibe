@@ -19,6 +19,18 @@ describe('SquadInputBridge', () => {
     expect(bridge.read().targetX).toBeNull();
   });
 
+  it('hands each queued skill cast to the simulation once', () => {
+    const bridge = new SquadInputBridge();
+    bridge.requestCast(1);
+    bridge.requestCast(1);
+    bridge.requestCast(2);
+    expect(bridge.read().castSlots).toEqual([1, 2]);
+    expect(bridge.read().castSlots).toBeUndefined();
+    bridge.requestCast(0);
+    bridge.clear();
+    expect(bridge.read().castSlots).toBeUndefined();
+  });
+
   it('releases keys and drag on clear', () => {
     const bridge = new SquadInputBridge();
     bridge.setAxisKey('right', true);

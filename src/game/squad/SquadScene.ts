@@ -3,15 +3,17 @@ import { CHARACTERS } from '../characters/characterCatalog';
 import type { CharacterId } from '../characters/characterTypes';
 import { getBiomeById } from '../visuals/runnerBiomes';
 import {
-  SQUAD_BIOME_STYLES, SQUAD_PROJECTILE_STYLES, getSquadBackFrames, getSquadShadowTexture, type SquadSectionStyle,
+  SQUAD_BIOME_STYLES, SQUAD_HERO_SHORT_NAMES, SQUAD_PROJECTILE_STYLES, getSquadBackFrames, getSquadShadowTexture,
+  type SquadSectionStyle,
 } from './squadAssets';
 import { SQUAD_CONFIG } from './squadConfig';
-import { getFormationOffsets } from './squadFormation';
+import { HERO_OFFSETS, getFormationOffsets, getFormationRadius } from './squadFormation';
 import type { SquadInputBridge } from './SquadInput';
 import { SQUAD_CAMERA, SQUAD_VIEWPORT, projectSquadPoint, type ProjectedPoint } from './squadProjection';
 import {
   advanceSquad, createSquadResult, createSquadState, getSquadHudSnapshot, setSquadPaused, startSquadRun,
 } from './squadSimulation';
+import { getSquadSkill, type SquadSkillKind } from './squadSkills';
 import type { SquadEvent, SquadGateSide, SquadHudSnapshot, SquadResult, SquadRunSetup, SquadState } from './squadTypes';
 
 export type SquadSceneCallbacks = {
@@ -23,13 +25,20 @@ export type SquadSceneCallbacks = {
 };
 
 const UNIT_HEIGHT_M = 1.2;
-const LEADER_SCALE = 1.25;
+const HERO_SCALE = 1.3;
+const HERO_LABEL_HEIGHT_M = 1.9;
+const UNIT_COUNT_HEIGHT_M = 2.5; // above the centre hero's name tag
+const SOLDIER_POOL = SQUAD_CONFIG.drawnUnitCap - HERO_OFFSETS.length;
+const SKILL_FLASH_MS: Readonly<Partial<Record<SquadSkillKind, number>>> = { area: 400, pierce: 300, shockwave: 400 };
+const DAMAGE_MERGE_MS = 250; // hits on one target within this window float as one number
+const DAMAGE_FLOAT_MS = 700;
+const DAMAGE_POOL = 24;
 const FRAME_CONTENT_PX = 336; // tallest pose inside the 384px back-view frame
 const FRAME_ORIGIN_Y = 360 / 384; // feet row of the back-view frame
 const ENEMY_TINT = 0x2c2440;
 const BOSS_TINT = { mid: 0x3b2a5c, final: 0x2a1030 } as const;
 const BOSS_HEIGHT_M = { mid: 3.6, final: 4.2 } as const;
-const POOL = { units: 80, enemies: 80, gates: 4, crates: 4 } as const;
+const POOL = { enemies: 80, gates: 4, crates: 4 } as const;
 const COUNTDOWN_MS = 3000;
 const HUD_INTERVAL_MS = 250;
 const FINISH_DELAY_MS = 1200;
@@ -68,18 +77,22 @@ function gateColor(side: SquadGateSide): number {
 
 export class SquadScene extends Phaser.Scene {
   private setup!: SquadRunSetup;
-  // TEMP(P01-T01): the first hero stands in for the whole squad until P02-T01 draws all three heroes.
-  private characterId!: CharacterId;
   private state!: SquadState;
   private bridge!: SquadInputBridge;
   private callbacks!: SquadSceneCallbacks;
-  private idleTexture = '';
+  private readonly idleTextures = new Map<CharacterId, string>();
   private countdownRemainingMs = COUNTDOWN_MS;
   private countdownValue: 0 | 1 | 2 | 3 = 3;
   private scenery!: Phaser.GameObjects.Graphics;
   private projectileArt!: Phaser.GameObjects.Graphics;
+  private effectArt!: Phaser.GameObjects.Graphics;
   private puffArt!: Phaser.GameObjects.Graphics;
+  private heroSprites: Phaser.GameObjects.Sprite[] = [];
+  private heroLabels: Phaser.GameObjects.Text[] = [];
   private unitSprites: Phaser.GameObjects.Sprite[] = [];
+  private damageTexts: { text: Phaser.GameObjects.Text; x: number; z: number; heightM: number; ageMs: number }[] = [];
+  private readonly pendingDamage = new Map<string, { amount: number; x: number; z: number; heightM: number; skill: boolean; ageMs: number }>();
+  private skillFlashes: { kind: SquadSkillKind; x: number; z: number; rangeM: number; halfWidthM: number; ageMs: number }[] = [];
   private enemyImages: Phaser.GameObjects.Image[] = [];
   private gateArt: Phaser.GameObjects.Graphics[] = [];
   private gateLabels: Phaser.GameObjects.Text[] = [];
@@ -101,10 +114,11 @@ export class SquadScene extends Phaser.Scene {
 
   preload(): void {
     this.setup = this.registry.get('squadSetup') as SquadRunSetup;
-    this.characterId = this.setup.heroes[0].characterId;
     this.callbacks = this.registry.get('squadCallbacks') as SquadSceneCallbacks;
-    for (const frames of Object.values(getSquadBackFrames(this.characterId))) {
-      for (const frame of frames) this.load.image(frame.textureKey, frame.url);
+    for (const { characterId } of this.setup.heroes) {
+      for (const frames of Object.values(getSquadBackFrames(characterId))) {
+        for (const frame of frames) this.load.image(frame.textureKey, frame.url);
+      }
     }
     // Bosses may wear a deployed hero's shadow, so every character's shadow is loaded.
     for (const { id } of CHARACTERS) {
@@ -117,20 +131,32 @@ export class SquadScene extends Phaser.Scene {
   create(): void {
     this.bridge = this.registry.get('squadInputBridge') as SquadInputBridge;
     this.state = createSquadState(this.setup);
-    const frames = getSquadBackFrames(this.characterId);
-    this.idleTexture = frames['back-idle'][0].textureKey;
-    for (const name of ['back-run', 'back-attack'] as const) {
-      const key = `${this.characterId}:squad:${name}`;
-      if (this.anims.exists(key)) continue;
-      this.anims.create({ key, frames: frames[name].map(({ textureKey }) => ({ key: textureKey })), frameRate: 12, repeat: -1 });
+    for (const { characterId } of this.setup.heroes) {
+      const frames = getSquadBackFrames(characterId);
+      this.idleTextures.set(characterId, frames['back-idle'][0].textureKey);
+      for (const name of ['back-run', 'back-attack'] as const) {
+        const key = `${characterId}:squad:${name}`;
+        if (this.anims.exists(key)) continue;
+        this.anims.create({ key, frames: frames[name].map(({ textureKey }) => ({ key: textureKey })), frameRate: 12, repeat: -1 });
+      }
     }
 
     this.scenery = this.add.graphics().setDepth(0);
     this.projectileArt = this.add.graphics().setDepth(9500);
+    this.effectArt = this.add.graphics().setDepth(9550);
     this.puffArt = this.add.graphics().setDepth(9600);
     const firstShadow = getSquadShadowTexture(this.state.enemyRoster[0]).textureKey;
-    for (let index = 0; index < POOL.units; index += 1) {
-      this.unitSprites.push(this.add.sprite(0, 0, this.idleTexture).setOrigin(0.5, FRAME_ORIGIN_Y).setVisible(false));
+    this.state.heroes.forEach(({ characterId }) => {
+      this.heroSprites.push(this.add.sprite(0, 0, this.idleTexture(characterId)).setOrigin(0.5, FRAME_ORIGIN_Y).setVisible(false));
+      this.heroLabels.push(this.add.text(0, 0, SQUAD_HERO_SHORT_NAMES[characterId], labelStyle(14)).setOrigin(0.5).setVisible(false));
+    });
+    for (let index = 0; index < SOLDIER_POOL; index += 1) {
+      const texture = this.idleTexture(this.soldierHero(index));
+      this.unitSprites.push(this.add.sprite(0, 0, texture).setOrigin(0.5, FRAME_ORIGIN_Y).setVisible(false));
+    }
+    for (let index = 0; index < DAMAGE_POOL; index += 1) {
+      const text = this.add.text(0, 0, '', labelStyle(18)).setOrigin(0.5).setDepth(9950).setVisible(false);
+      this.damageTexts.push({ text, x: 0, z: 0, heightM: 0, ageMs: DAMAGE_FLOAT_MS });
     }
     for (let index = 0; index < POOL.enemies; index += 1) {
       this.enemyImages.push(this.add.image(0, 0, firstShadow).setOrigin(0.5, 1).setTint(ENEMY_TINT).setVisible(false));
@@ -187,6 +213,7 @@ export class SquadScene extends Phaser.Scene {
     }
     for (const puff of this.puffs) puff.ageMs += deltaMs;
     this.puffs = this.puffs.filter((puff) => puff.ageMs < PUFF_MS);
+    this.ageEffects(deltaMs);
     this.publishHud(deltaMs);
     this.renderWorld(time);
   }
@@ -212,11 +239,48 @@ export class SquadScene extends Phaser.Scene {
           if (offset) this.puffs.push({ x: this.state.x + offset.dx, z: this.state.z + offset.dz, ageMs: 0 });
         }
         lostSoFar += event.count;
+      } else if (event.type === 'skill-cast') {
+        const skill = getSquadSkill(event.characterId);
+        if (SKILL_FLASH_MS[skill.kind] !== undefined) {
+          this.skillFlashes.push({
+            kind: skill.kind, x: this.state.x, z: this.state.z, rangeM: skill.rangeM, halfWidthM: skill.halfWidthM, ageMs: 0,
+          });
+        }
+      } else if (event.type === 'damage') {
+        const pending = this.pendingDamage.get(event.targetId);
+        if (pending) {
+          pending.amount += event.amount;
+          pending.skill ||= event.source === 'skill';
+        } else {
+          this.pendingDamage.set(event.targetId, {
+            amount: event.amount, x: event.x, z: event.z, heightM: event.kind === 'boss' ? 4.4 : 1.6,
+            skill: event.source === 'skill', ageMs: 0,
+          });
+        }
       } else if (event.type === 'finished' && !this.finishScheduled) {
         this.finishScheduled = true;
         this.bridge.clear();
         this.time.delayedCall(FINISH_DELAY_MS, () => this.callbacks.onFinished(createSquadResult(this.state, new Date())));
       }
+    }
+  }
+
+  /** Ages skill flashes and turns damage gathered for DAMAGE_MERGE_MS into floating numbers. */
+  private ageEffects(deltaMs: number): void {
+    for (const flash of this.skillFlashes) flash.ageMs += deltaMs;
+    this.skillFlashes = this.skillFlashes.filter((flash) => flash.ageMs < (SKILL_FLASH_MS[flash.kind] ?? 0));
+    for (const floating of this.damageTexts) floating.ageMs += deltaMs;
+    for (const [targetId, pending] of this.pendingDamage) {
+      pending.ageMs += deltaMs;
+      if (pending.ageMs < DAMAGE_MERGE_MS) continue;
+      this.pendingDamage.delete(targetId);
+      // Reuse a finished number, or the oldest one when all are still floating.
+      const slot = this.damageTexts.reduce((oldest, candidate) => (candidate.ageMs > oldest.ageMs ? candidate : oldest));
+      slot.x = pending.x;
+      slot.z = pending.z;
+      slot.heightM = pending.heightM;
+      slot.ageMs = 0;
+      slot.text.setText(String(Math.round(pending.amount))).setColor(pending.skill ? '#ffd84d' : '#ffffff');
     }
   }
 
@@ -258,7 +322,43 @@ export class SquadScene extends Phaser.Scene {
     this.drawBoss();
     this.drawSquad();
     this.drawProjectiles();
+    this.drawSkillEffects(time);
     this.drawPuffs();
+    this.drawDamageNumbers();
+  }
+
+  private idleTexture(characterId: CharacterId): string {
+    return this.idleTextures.get(characterId) ?? '';
+  }
+
+  /** Soldiers cycle through the three heroes' clones so the crowd mixes all of them. */
+  private soldierHero(index: number): CharacterId {
+    return this.setup.heroes[index % this.setup.heroes.length].characterId;
+  }
+
+  private animateSprite(sprite: Phaser.GameObjects.Sprite, characterId: CharacterId, running: boolean, startFrame: number): void {
+    if (running) {
+      const animation = `${characterId}:squad:${this.state.firing ? 'back-attack' : 'back-run'}`;
+      if (sprite.anims.currentAnim?.key !== animation || !sprite.anims.isPlaying) sprite.play({ key: animation, startFrame });
+    } else if (sprite.texture.key !== this.idleTexture(characterId) || sprite.anims.isPlaying) {
+      sprite.anims.stop();
+      sprite.setTexture(this.idleTexture(characterId));
+    }
+  }
+
+  /** Strokes or fills an ellipse lying on the road; parts behind the camera are skipped. */
+  private groundEllipse(
+    graphics: Phaser.GameObjects.Graphics, x: number, z: number, radiusX: number, radiusZ: number, heightM: number, fill: boolean,
+  ): void {
+    const points: Phaser.Math.Vector2[] = [];
+    for (let step = 0; step <= 32; step += 1) {
+      const angle = (step / 32) * Math.PI * 2;
+      const point = this.project(x + radiusX * Math.cos(angle), heightM, z + radiusZ * Math.sin(angle));
+      if (point) points.push(new Phaser.Math.Vector2(point.x, point.y));
+    }
+    if (points.length < 3) return;
+    if (fill) graphics.fillPoints(points, true);
+    else graphics.strokePoints(points, false);
   }
 
   private fillQuad(graphics: Phaser.GameObjects.Graphics, points: (ProjectedPoint | null)[]): void {
@@ -419,9 +519,26 @@ export class SquadScene extends Phaser.Scene {
   }
 
   private drawSquad(): void {
-    const offsets = getFormationOffsets(this.state.units);
     const running = this.state.phase === 'running' || this.state.phase === 'paused';
-    const animation = `${this.characterId}:squad:${this.state.firing ? 'back-attack' : 'back-run'}`;
+    this.state.heroes.forEach(({ characterId }, slot) => {
+      const sprite = this.heroSprites[slot];
+      const label = this.heroLabels[slot];
+      const { dx, dz } = HERO_OFFSETS[slot];
+      const point = this.project(this.state.x + dx, 0, this.state.z + dz);
+      const tag = this.project(this.state.x + dx, HERO_LABEL_HEIGHT_M, this.state.z + dz);
+      if (!point || !tag) {
+        sprite.setVisible(false);
+        label.setVisible(false);
+        return;
+      }
+      this.animateSprite(sprite, characterId, running, slot * 3);
+      const depth = worldDepth(point.depth);
+      sprite.setScale((UNIT_HEIGHT_M * HERO_SCALE * point.scale) / FRAME_CONTENT_PX)
+        .setPosition(point.x, point.y).setDepth(depth).setVisible(true);
+      label.setFontSize(Math.round(clamp(point.scale * 0.32, 10, 18))).setPosition(tag.x, tag.y).setDepth(depth + 1).setVisible(true);
+    });
+
+    const offsets = getFormationOffsets(this.state.units).slice(0, SOLDIER_POOL);
     this.unitSprites.forEach((sprite, index) => {
       const offset = offsets[index];
       const point = offset && this.project(this.state.x + offset.dx, 0, this.state.z + offset.dz);
@@ -429,19 +546,16 @@ export class SquadScene extends Phaser.Scene {
         sprite.setVisible(false);
         return;
       }
-      if (running) {
-        if (sprite.anims.currentAnim?.key !== animation || !sprite.anims.isPlaying) sprite.play({ key: animation, startFrame: index % 8 });
-      } else if (sprite.texture.key !== this.idleTexture || sprite.anims.isPlaying) {
-        sprite.anims.stop();
-        sprite.setTexture(this.idleTexture);
-      }
-      const scale = (UNIT_HEIGHT_M * point.scale * (index === 0 ? LEADER_SCALE : 1)) / FRAME_CONTENT_PX;
-      sprite.setScale(scale).setPosition(point.x, point.y).setDepth(worldDepth(point.depth)).setVisible(true);
+      this.animateSprite(sprite, this.soldierHero(index), running, index % 8);
+      sprite.setScale((UNIT_HEIGHT_M * point.scale) / FRAME_CONTENT_PX)
+        .setPosition(point.x, point.y).setDepth(worldDepth(point.depth)).setVisible(true);
     });
-    const leader = offsets[0] && this.project(this.state.x, 1.9, this.state.z + offsets[0].dz);
-    if (leader) {
-      this.unitCount.setText(String(this.state.units)).setFontSize(Math.round(clamp(leader.scale * 0.7, 18, 48)))
-        .setPosition(leader.x, leader.y).setVisible(true);
+
+    const centre = HERO_OFFSETS[1];
+    const count = this.project(this.state.x + centre.dx, UNIT_COUNT_HEIGHT_M, this.state.z + centre.dz);
+    if (count) {
+      this.unitCount.setText(String(this.state.units)).setFontSize(Math.round(clamp(count.scale * 0.7, 18, 48)))
+        .setPosition(count.x, count.y).setVisible(true);
     } else {
       this.unitCount.setVisible(false);
     }
@@ -449,12 +563,13 @@ export class SquadScene extends Phaser.Scene {
 
   private drawProjectiles(): void {
     const graphics = this.projectileArt.clear();
-    const style = SQUAD_PROJECTILE_STYLES[this.characterId];
     for (const projectile of this.state.projectiles) {
       if (!projectile.alive) continue;
       const point = this.project(projectile.x, 0.9, projectile.z);
       if (!point) continue;
-      const radius = Math.max(3, 0.18 * point.scale);
+      const shooter = projectile.source === 'soldier' ? this.soldierHero(projectile.id) : this.setup.heroes[projectile.source].characterId;
+      const style = SQUAD_PROJECTILE_STYLES[shooter];
+      const radius = Math.max(3, 0.18 * point.scale) * (projectile.source === 'soldier' ? 1 : 1.4);
       graphics.fillStyle(style.color, 1);
       graphics.lineStyle(2, style.accent, 1);
       if (style.kind === 'cloud') {
@@ -472,6 +587,66 @@ export class SquadScene extends Phaser.Scene {
         graphics.fillCircle(point.x, point.y, radius);
         graphics.strokeCircle(point.x, point.y, radius);
       }
+    }
+  }
+
+  private drawSkillEffects(time: number): void {
+    const graphics = this.effectArt.clear();
+    for (const flash of this.skillFlashes) {
+      const progress = flash.ageMs / (SKILL_FLASH_MS[flash.kind] ?? 1);
+      const alpha = 1 - progress;
+      if (flash.kind === 'area') {
+        // Rin's cloud storm: a white ring spreading over the strike zone ahead.
+        graphics.lineStyle(4, 0xffffff, 0.8 * alpha).fillStyle(0xeaf3ff, 0.18 * alpha);
+        const centreZ = flash.z + flash.rangeM / 2;
+        this.groundEllipse(graphics, flash.x, centreZ, flash.halfWidthM * progress, (flash.rangeM / 2) * progress, 0.2, true);
+        this.groundEllipse(graphics, flash.x, centreZ, flash.halfWidthM * progress, (flash.rangeM / 2) * progress, 0.2, false);
+      } else if (flash.kind === 'pierce') {
+        // Toa's phantom pierce: a violet beam down the lane.
+        graphics.fillStyle(0xb066e0, 0.7 * alpha);
+        const w = flash.halfWidthM;
+        this.fillQuad(graphics, [
+          this.project(flash.x - w, 0.9, flash.z + 1), this.project(flash.x - w, 0.9, flash.z + flash.rangeM),
+          this.project(flash.x + w, 0.9, flash.z + flash.rangeM), this.project(flash.x + w, 0.9, flash.z + 1),
+        ]);
+      } else if (flash.kind === 'shockwave') {
+        // Rang's bell shockwave: a golden ring rolling out from the squad.
+        graphics.lineStyle(5, 0xf0c050, 0.9 * alpha);
+        this.groundEllipse(graphics, flash.x, flash.z, flash.rangeM * progress, flash.rangeM * progress, 0.2, false);
+      }
+    }
+
+    const radius = getFormationRadius(this.state.units) + 0.6;
+    if (this.state.buffs.shieldMs > 0) {
+      // Hiyori's blossom ward: a pink dome under the squad while it lasts.
+      graphics.fillStyle(0xff9ccf, 0.25).lineStyle(2, 0xff9ccf, 0.6);
+      this.groundEllipse(graphics, this.state.x, this.state.z + 0.2, radius, radius * 0.8 + 0.8, 0.05, true);
+      this.groundEllipse(graphics, this.state.x, this.state.z + 0.2, radius, radius * 0.8 + 0.8, 0.05, false);
+    }
+    if (this.state.buffs.rapidMs > 0) {
+      // Mary's encore: six notes circling above the squad.
+      graphics.fillStyle(0x4f7f88, 1).lineStyle(2, 0xffffff, 1);
+      for (let note = 0; note < 6; note += 1) {
+        const angle = time / 400 + (note * Math.PI * 2) / 6;
+        const point = this.project(this.state.x + 1.2 * Math.cos(angle), 1.5 + 0.2 * Math.sin(angle * 2), this.state.z + 0.6 * Math.sin(angle));
+        if (!point) continue;
+        const size = Math.max(3, 0.12 * point.scale);
+        graphics.fillCircle(point.x, point.y, size);
+        graphics.lineBetween(point.x + size, point.y, point.x + size, point.y - size * 2.2);
+      }
+    }
+  }
+
+  private drawDamageNumbers(): void {
+    for (const floating of this.damageTexts) {
+      const progress = floating.ageMs / DAMAGE_FLOAT_MS;
+      const point = progress < 1 ? this.project(floating.x, floating.heightM + 0.8 * progress, floating.z) : null;
+      if (!point) {
+        floating.text.setVisible(false);
+        continue;
+      }
+      floating.text.setFontSize(Math.round(clamp(point.scale * 0.5, 12, 32))).setPosition(point.x, point.y)
+        .setAlpha(1 - progress).setVisible(true);
     }
   }
 

@@ -19,6 +19,11 @@ export function getSquadShadowTexture(characterId: CharacterId): CharacterFrameR
   return { textureKey: `${characterId}:squad:shadow`, url: `/assets/character/selector-art/roster/${characterId}-full.webp` };
 }
 
+/** Name tags over the front-row heroes; same short names as the character select cards, kept here to avoid importing app code. */
+export const SQUAD_HERO_SHORT_NAMES: Readonly<Record<CharacterId, string>> = Object.freeze({
+  'player-default': '린', 'goth-student': '토아', 'cogane-rang': '랑', 'hanayo-hiyori': '히요리', 'tokino-mary': '메리',
+});
+
 export type SquadProjectileStyle = Readonly<{ kind: 'cloud' | 'pellet' | 'bell' | 'flame' | 'note'; color: number; accent: number }>;
 
 export const SQUAD_PROJECTILE_STYLES: Readonly<Record<CharacterId, SquadProjectileStyle>> = Object.freeze({

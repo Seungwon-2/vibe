@@ -1,6 +1,6 @@
 # Task: T01 Hero Renderer
 
-## Status: pending
+## Status: done
 
 ## Goal
 `SquadScene`이 영웅 3명 부대를 그리게 한다.
@@ -105,6 +105,16 @@ Task: T01-hero-renderer
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료 (2026-11-28)
+- [x] 검증 통과
+  - `npx vitest run src/game/squad`: 10 files, 101 tests 통과(입력 브리지 cast, 이름표 테스트 추가)
+  - typecheck, lint, build 성공
+  - 화면 표현(영웅 앞줄·효과·피해 숫자)은 P02-T04 브라우저 점검에서 확인한다.
+- 청사진과 다르게 한 점:
+  - 부대 숫자 높이를 2.3m에서 2.5m로 올렸다. 가운데 영웅 이름표(1.9m)와 글자가 겹치지 않게 하기 위해서다. P02-T04에서 눈으로 다시 확인한다.
+  - 스킬 효과는 발동 순간 부대 위치(x, z)에 고정해 그린다. 400ms 동안 부대가 4m 전진해도 효과가 실제 판정 위치에 남는다.
+    - area 링은 판정 범위 전체(가로 halfWidth 4m × 세로 range 25m)를 덮는 지면 타원으로 커진다.
+    - pierce 띠는 시뮬레이션 판정과 같은 부대 중심 x에 그린다.
+  - 같은 대상의 피해를 합칠 때 스킬 피해가 하나라도 섞이면 노랑으로 표시한다.
+  - 기존 리더 확대(`LEADER_SCALE`)와 `characterId`·`idleTexture` 임시 필드를 지웠다.
+- commit: see this task's commit in Git history
