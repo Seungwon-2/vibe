@@ -11,3 +11,6 @@ api/dist/
 *.tsbuildinfo
 playwright-report/
 test-results/
+
+# project-memory pointer: each teammate keeps their own active plan/task locally
+.memory/current.md
