@@ -39,6 +39,7 @@ export type SquadSectionDefinition = Readonly<{
 export type SquadGatePair = {
   id: string; z: number; left: SquadGateSide; right: SquadGateSide;
   lastHitVolley: Record<SquadSide, number>; // -1 = never hit
+  hits: Record<SquadSide, number>; // counted volley hits per face, for every-Nth-hit passives
   passed: boolean; chosenSide: SquadSide | null;
 };
 export type SquadEnemy = { id: string; x: number; z: number; hp: number; maxHp: number; characterId: CharacterId; alive: boolean };

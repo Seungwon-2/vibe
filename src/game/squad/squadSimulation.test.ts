@@ -198,7 +198,7 @@ describe('squad movement and gates', () => {
     expect(ofType(events, 'finished')).toEqual([{ type: 'finished', outcome: 'defeat' }]);
   });
 
-  it('raises an add gate by one per volley hit and by two with Hiyori deployed, but never a multiply gate', () => {
+  it('raises an add gate by one per volley hit, one more on every second hit with Hiyori, but never a multiply gate', () => {
     const measure = (ids: Trio) => {
       const state = started(ids, course({ gates: [{ z: 25, left: mul(2), right: add(-8) }] }));
       state.x = 2;
@@ -211,7 +211,8 @@ describe('squad movement and gates', () => {
     expect(plain.hits).toBeLessThanOrEqual(plain.volleys);
     expect(plain.value + 8).toBe(plain.hits);
     const hiyori = measure([TOA, RANG, HIYORI]);
-    expect(hiyori.value + 8).toBe(2 * hiyori.hits);
+    expect(hiyori.hits).toBeGreaterThan(2);
+    expect(hiyori.value + 8).toBe(hiyori.hits + Math.floor(hiyori.hits / 2));
 
     const multiplyOnly = started(TRIO, course({ gates: [{ z: 25, left: add(-8), right: mul(2) }] }));
     multiplyOnly.x = 2;
@@ -489,7 +490,7 @@ describe('squad skills', () => {
     state.heroes[0].skillReadyInMs = 0;
     const [damage] = ofType(advanceSquad(state, STEP, castInput(0)), 'damage');
     expect(damage).toMatchObject({ targetId: 'boss-20', kind: 'boss', x: 0, z: 20, source: 'skill' });
-    expect(damage.amount).toBeCloseTo(40 * 1.16 * 5 * 1.1, 6);
+    expect(damage.amount).toBeCloseTo(40 * 1.16 * getSquadSkill(RIN).bossMultiplier * 1.1, 6);
     expect(state.bosses[0].hp).toBeCloseTo(10_000 - damage.amount, 6);
   });
 
