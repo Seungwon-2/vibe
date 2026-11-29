@@ -10,7 +10,7 @@ export const SQUAD_STAGE_TUNING = Object.freeze({
   shortLengthStepM: 30,
   shortBossBaseHp: 6400, // 250 in the plan; soldiers alone burn ~9k HP at a boss, so the boss is the stage's real gate
   finalStageMultiplier: 1.5, // stage 10 waves, crates and mid-bosses
-  finalBossHp: 76_000, // stage 10 final boss, set apart: 999 soldiers out-damage any multiplier the waves could bear
+  finalBossHp: 70_000, // stage 10 final boss, set apart: 999 soldiers out-damage any multiplier the waves could bear (76k before the 2026-11-29 skill/Hiyori retune)
 });
 
 export type SquadStageDefinition = Readonly<{

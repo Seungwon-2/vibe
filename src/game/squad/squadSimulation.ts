@@ -78,7 +78,7 @@ export function createSquadState(setup: SquadRunSetup, customCourse?: SquadCours
     bossesDefeated: 0,
     gates: course.gates.map((gate) => ({
       id: `gate-${gate.z}`, z: gate.z, left: { ...gate.left }, right: { ...gate.right },
-      lastHitVolley: { left: -1, right: -1 }, passed: false, chosenSide: null,
+      lastHitVolley: { left: -1, right: -1 }, hits: { left: 0, right: 0 }, passed: false, chosenSide: null,
     })),
     enemies: [],
     crates: course.crates.map((crate) => ({
@@ -377,7 +377,10 @@ function moveProjectiles(state: SquadState, dtS: number, events: SquadEvent[]): 
       const gate = hit.target;
       const face = gate[side];
       if (face.kind === 'add' && gate.lastHitVolley[side] !== projectile.volleyId) {
-        face.value += C.gateIncrementPerHit + state.passive.gateIncrementBonus;
+        gate.hits[side] += 1;
+        const { gateBonusEvery, gateIncrementBonus } = state.passive;
+        const bonus = gateBonusEvery > 0 && gate.hits[side] % gateBonusEvery === 0 ? gateIncrementBonus : 0;
+        face.value += C.gateIncrementPerHit + bonus;
         gate.lastHitVolley[side] = projectile.volleyId;
         events.push({ type: 'gate-hit', gateId: gate.id, side, value: face.value });
       }

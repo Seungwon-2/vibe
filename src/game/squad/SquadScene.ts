@@ -46,6 +46,7 @@ const PUFF_MS = 350;
 const GATE_HEIGHT_M = 2.2;
 const CRATE_HALF_HEIGHT_M = 0.8;
 const RAIL_X_M = 5.4;
+const RAIL_HALF_WIDTH_M = 0.07;
 const CAMERA_FOLLOW = 0.7; // share of the squad's x the camera follows
 const REWARD_LABELS = { fireRate: '연사↑', damage: '공격↑', multishot: '발사↑' } as const;
 
@@ -407,12 +408,12 @@ export class SquadScene extends Phaser.Scene {
         graphics.lineStyle(Math.max(1, 0.15 * base.scale), style.rail, 1);
         graphics.lineBetween(base.x, base.y, top.x, top.y);
       }
-      const near = this.project(side, 1, nearZ);
-      const far = this.project(side, 1, farZ);
-      if (near && far) {
-        graphics.lineStyle(Math.max(2, 0.08 * near.scale), style.rail, 1);
-        graphics.lineBetween(near.x, near.y, far.x, far.y);
-      }
+      // The top bar narrows with distance; one line sized at the near plane drew a band about 48px wide all the way.
+      graphics.fillStyle(style.rail, 1);
+      this.fillQuad(graphics, [
+        this.project(side - RAIL_HALF_WIDTH_M, 1, nearZ), this.project(side - RAIL_HALF_WIDTH_M, 1, farZ),
+        this.project(side + RAIL_HALF_WIDTH_M, 1, farZ), this.project(side + RAIL_HALF_WIDTH_M, 1, nearZ),
+      ]);
     }
   }
 

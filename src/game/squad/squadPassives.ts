@@ -6,11 +6,13 @@ export type SquadPassiveDefinition = Readonly<{
   id: SquadPassiveId; name: string; effectLabel: string;
   icon: Exclude<CharacterPassiveDefinition['icon'], null>;
   startUnitBonus: number; crateDamageMultiplier: number; bossDamageMultiplier: number;
-  gateIncrementBonus: number; contactGuardEvery: number; // 0 = no guard
+  gateIncrementBonus: number; gateBonusEvery: number; // extra gate growth on every Nth hit of one gate face; 0 = none
+  contactGuardEvery: number; // 0 = no guard
 }>;
 
 const NO_BONUS = Object.freeze({
-  startUnitBonus: 0, crateDamageMultiplier: 1, bossDamageMultiplier: 1, gateIncrementBonus: 0, contactGuardEvery: 0,
+  startUnitBonus: 0, crateDamageMultiplier: 1, bossDamageMultiplier: 1, gateIncrementBonus: 0, gateBonusEvery: 0,
+  contactGuardEvery: 0,
 });
 
 export const SQUAD_PASSIVES: Readonly<Record<CharacterId, SquadPassiveDefinition>> = Object.freeze({
@@ -27,8 +29,9 @@ export const SQUAD_PASSIVES: Readonly<Record<CharacterId, SquadPassiveDefinition
     icon: 'rang-tiger-spring', bossDamageMultiplier: 1.1,
   }),
   'hanayo-hiyori': Object.freeze({
-    ...NO_BONUS, id: 'hiyori-gate-bloom', name: '벚꽃 개화', effectLabel: '게이트를 맞히면 숫자 +2 (기본 +1)',
-    icon: 'hiyori-blossom-ward', gateIncrementBonus: 1,
+    // Every second hit rather than every hit (2026-11-29): +1 on each hit gave about 50% more soldiers than any other hero.
+    ...NO_BONUS, id: 'hiyori-gate-bloom', name: '벚꽃 개화', effectLabel: '같은 게이트를 2번 맞힐 때마다 숫자 +1 추가',
+    icon: 'hiyori-blossom-ward', gateIncrementBonus: 1, gateBonusEvery: 2,
   }),
   'tokino-mary': Object.freeze({
     ...NO_BONUS, id: 'mary-steadfast', name: '곰인형 방패', effectLabel: '적과 부딪힐 때 5번 중 1번은 부대원이 줄지 않음',
@@ -42,18 +45,24 @@ export function getSquadPassive(characterId: CharacterId): SquadPassiveDefinitio
 
 export type SquadCombinedPassive = Readonly<{
   startUnitBonus: number; crateDamageMultiplier: number; bossDamageMultiplier: number;
-  gateIncrementBonus: number; contactGuardEvery: number;
+  gateIncrementBonus: number; gateBonusEvery: number; contactGuardEvery: number;
 }>;
 
-/** Every deployed hero's passive applies: bonuses add, multipliers stack, and the most frequent guard wins. */
+/** The smallest positive interval, so the most frequent effect wins; 0 when nobody has one. */
+function mostFrequent(intervals: readonly number[]): number {
+  const positive = intervals.filter((every) => every > 0);
+  return positive.length > 0 ? Math.min(...positive) : 0;
+}
+
+/** Every deployed hero's passive applies: bonuses add, multipliers stack, and the most frequent interval wins. */
 export function combineSquadPassives(characterIds: readonly CharacterId[]): SquadCombinedPassive {
   const passives = characterIds.map(getSquadPassive);
-  const guards = passives.map(({ contactGuardEvery }) => contactGuardEvery).filter((every) => every > 0);
   return Object.freeze({
     startUnitBonus: passives.reduce((sum, passive) => sum + passive.startUnitBonus, 0),
     crateDamageMultiplier: passives.reduce((product, passive) => product * passive.crateDamageMultiplier, 1),
     bossDamageMultiplier: passives.reduce((product, passive) => product * passive.bossDamageMultiplier, 1),
     gateIncrementBonus: passives.reduce((sum, passive) => sum + passive.gateIncrementBonus, 0),
-    contactGuardEvery: guards.length > 0 ? Math.min(...guards) : 0,
+    gateBonusEvery: mostFrequent(passives.map(({ gateBonusEvery }) => gateBonusEvery)),
+    contactGuardEvery: mostFrequent(passives.map(({ contactGuardEvery }) => contactGuardEvery)),
   });
 }
