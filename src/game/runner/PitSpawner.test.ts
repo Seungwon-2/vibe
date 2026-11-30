@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
 import { createRunnerSnapshot, startRunner } from './RunnerSimulation';
 import { PitSpawner, getPitDefinitions, isPitClearance } from './PitSpawner';
-import { RUNNER_GROUND_Y } from './RunnerPlayer';
+import { RUNNER_GROUND_Y, RUNNER_PLAYER_X } from './RunnerPlayer';
 import { RUNNER_CONFIG } from './runnerConfig';
 
 function makeScene() {
@@ -45,15 +45,17 @@ function makeZone() {
 }
 
 function makePlayer() {
-  return { body: { left: 150, right: 190, bottom: 420, velocity: { y: 0 } } };
+  return { body: { left: 150, right: 190, top: 344, bottom: 420, velocity: { y: 0 } } };
 }
 
 function makeGraphics() {
   const graphics = {
+    x: 0, y: 0,
     fillStyle: vi.fn(() => graphics), fillRect: vi.fn(() => graphics), lineStyle: vi.fn(() => graphics),
     fillTriangle: vi.fn(() => graphics), fillEllipse: vi.fn(() => graphics),
     lineBetween: vi.fn(() => graphics), setDepth: vi.fn(() => graphics),
-    setPosition: vi.fn(() => graphics), destroy: vi.fn(),
+    setPosition: vi.fn((x: number, y: number) => { graphics.x = x; graphics.y = y; return graphics; }),
+    destroy: vi.fn(),
   };
   return graphics;
 }
@@ -218,6 +220,48 @@ describe('PitSpawner', () => {
     expect(onPitFall).toHaveBeenCalledOnce();
     expect(onPitFall).toHaveBeenCalledWith(expect.objectContaining({ id: 'pit-850' }));
     expect(mock.graphicsObjects[0].destroy).not.toHaveBeenCalled();
+    spawner.destroy();
+  });
+
+  it('keeps the 13,100m opening beneath the falling runner after a delayed grounded frame', () => {
+    const mock = makeScene();
+    const player = makePlayer();
+    player.body.bottom = RUNNER_GROUND_Y;
+    const onPitFall = vi.fn(() => 'fatal' as const);
+    const spawner = new PitSpawner(mock.scene, player as unknown as Phaser.Physics.Arcade.Sprite, onPitFall);
+    const running = startRunner(createRunnerSnapshot('player-default'));
+    spawner.update({ ...running, distanceMeters: 13_084.9 });
+    expect(mock.graphicsObjects).toHaveLength(1);
+
+    spawner.update({ ...running, distanceMeters: 13_118.9 });
+
+    expect(onPitFall).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'pit-13100' }));
+    const art = mock.graphicsObjects[0];
+    const [fallX, fallY] = art.setPosition.mock.lastCall!;
+    const halfWidth = RUNNER_CONFIG.pitWidthMeters / RUNNER_CONFIG.metersPerWorldUnit / 2;
+    expect(Math.abs(fallX - RUNNER_PLAYER_X)).toBeLessThan(halfWidth);
+    expect(fallY).toBe(RUNNER_GROUND_Y);
+    spawner.update({ ...running, distanceMeters: 13_120 });
+    expect(art.setPosition).toHaveBeenLastCalledWith(fallX, fallY);
+    expect(art.destroy).not.toHaveBeenCalled();
+    spawner.destroy();
+  });
+
+  it('lets the runner land after leaving the far edge in the same frame', () => {
+    const mock = makeScene();
+    const player = makePlayer();
+    const onPitFall = vi.fn(() => 'fatal' as const);
+    const spawner = new PitSpawner(mock.scene, player as unknown as Phaser.Physics.Arcade.Sprite, onPitFall);
+    const running = startRunner(createRunnerSnapshot('player-default'));
+    player.body.bottom = RUNNER_GROUND_Y - 5;
+    player.body.velocity.y = 300;
+    spawner.update({ ...running, distanceMeters: 13_114 });
+
+    player.body.bottom = RUNNER_GROUND_Y;
+    spawner.update({ ...running, distanceMeters: 13_117 });
+
+    expect(onPitFall).not.toHaveBeenCalled();
+    expect(spawner.isPlayerFootInPitOpening(RUNNER_PLAYER_X)).toBe(false);
     spawner.destroy();
   });
 

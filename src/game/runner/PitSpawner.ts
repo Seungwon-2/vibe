@@ -24,6 +24,9 @@ type ActivePit = {
 export type PitFallContactResult = 'fatal' | 'rescued' | 'ignored';
 
 const ZONE_HEIGHT = 4;
+const PIT_CONTACT_Y = RUNNER_GROUND_Y - 2;
+// Keep the fall inside the dark opening, past the painted edge of each bank.
+const PIT_FALL_ART_INSET_PIXELS = 28;
 const PIT_SPAWN_LEAD_SECONDS = 1.5;
 const MAX_PIT_HALF_WIDTH_METERS = Math.max(RUNNER_CONFIG.widePitWidthMeters, RUNNER_CONFIG.storyWidePitWidthMeters) / 2;
 const PIT_SCHEDULE_WINDOW_METERS = 1_000;
@@ -133,6 +136,12 @@ export class PitSpawner {
     const previousPlayerBounds = this.previousPlayerBounds ?? playerBounds;
     const currentFootX = boundsCenter(playerBounds).x;
     const previousFootX = boundsCenter(previousPlayerBounds).x;
+    const body = this.player.body as Phaser.Physics.Arcade.Body;
+    const reachedPitFloor = playerBounds.bottom >= PIT_CONTACT_Y && body.velocity.y >= 0;
+    // The horizontal sweep counts only after the feet reach the opening height.
+    const floorProgress = reachedPitFloor && previousPlayerBounds.bottom < PIT_CONTACT_Y
+      ? (PIT_CONTACT_Y - previousPlayerBounds.bottom) / (playerBounds.bottom - previousPlayerBounds.bottom)
+      : 0;
     for (const pit of [...this.active]) {
       if (pit.resolved && pit.retainArtUntilDestroy) continue;
       if (pit.resolved) {
@@ -146,14 +155,18 @@ export class PitSpawner {
       const previousOpeningX = this.screenX(pit.definition.distanceMeters, previousDistanceMeters);
       const relativeStart = previousOpeningX - previousFootX;
       const relativeEnd = x - currentFootX;
-      const crossedOpening = Math.min(relativeStart, relativeEnd) <=
-        pit.definition.widthMeters / RUNNER_CONFIG.metersPerWorldUnit / 2 &&
-        Math.max(relativeStart, relativeEnd) >=
-        -pit.definition.widthMeters / RUNNER_CONFIG.metersPerWorldUnit / 2;
-      const body = this.player.body as Phaser.Physics.Arcade.Body;
-      const reachedPitFloor = body.bottom >= RUNNER_GROUND_Y - 2 && body.velocity.y >= 0;
-      if (this.hasDroppedInto(pit) || (crossedOpening && reachedPitFloor)) this.resolveContact(pit);
-      else if (x + pit.definition.widthMeters / RUNNER_CONFIG.metersPerWorldUnit / 2 < -24) {
+      const relativeAtFloor = relativeStart + (relativeEnd - relativeStart) * floorProgress;
+      const halfWidth = pit.definition.widthMeters / meterPerPixel / 2;
+      const crossedOpeningAtFloor = reachedPitFloor &&
+        Math.min(relativeAtFloor, relativeEnd) <= halfWidth &&
+        Math.max(relativeAtFloor, relativeEnd) >= -halfWidth;
+      if (crossedOpeningAtFloor) {
+        // A long frame can scroll the entire opening past the feet before the
+        // renderer shows the fall. Retain the gap at the point of the fall.
+        const fallArtX = Math.abs(relativeEnd) <= halfWidth ? x
+          : currentFootX + Math.sign(relativeEnd) * Math.max(0, halfWidth - PIT_FALL_ART_INSET_PIXELS);
+        this.resolveContact(pit, x, fallArtX);
+      } else if (x + halfWidth < -24) {
         this.remove(pit);
       }
     }
@@ -235,20 +248,12 @@ export class PitSpawner {
     return active;
   }
 
-  private hasDroppedInto(pit: ActivePit): boolean {
-    if (!pit.opening || pit.resolved) return false;
-    const body = this.player.body as Phaser.Physics.Arcade.Body;
-    const footX = (body.left + body.right) / 2;
-    return this.isPlayerFootInPitOpening(footX) &&
-      body.bottom >= RUNNER_GROUND_Y - 2 && body.velocity.y >= 0;
-  }
-
-  private resolveContact(pit: ActivePit): void {
-    if (pit.resolved || !this.active.includes(pit)) return;
+  private resolveContact(pit: ActivePit, artX: number, fallArtX: number): void {
     pit.resolved = true;
     this.removeOpening(pit);
     const result = this.onPitFall(pit.definition);
     if (result === 'fatal') {
+      if (fallArtX !== artX) pit.art.setPosition(fallArtX, RUNNER_GROUND_Y);
       pit.retainArtUntilDestroy = true;
       return;
     }
